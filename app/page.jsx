@@ -44,6 +44,16 @@ const SYSTEMS = [
     tags: ['Buffer', 'IG · LinkedIn · X', 'AI captions'],
   },
   {
+    href: '/events',
+    icon: '🎟️',
+    title: 'Event Management',
+    desc: 'Upload registrations, mark attendance at the door with one tap, and send thank-you and follow-up mails.',
+    grad: 'linear-gradient(135deg,#0d9488 0%,#7c3aed 100%)',
+    tc: '#0d9488',
+    needs: ['gmail'],
+    tags: ['Sheet upload', 'Attendance', 'Follow-ups'],
+  },
+  {
     href: '/leads',
     icon: '🎯',
     title: 'AI Lead Scraper',

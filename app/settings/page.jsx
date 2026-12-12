@@ -236,6 +236,14 @@ function SettingsPage() {
             <input className="input" value={values.eleven_voice_id_gu || ''} onChange={(e) => set('eleven_voice_id_gu', e.target.value)} placeholder="Leave empty to use the main voice for Gujarati too" />
             <span className="hint">Only needed if the check below says your main voice is not made for Gujarati.</span>
           </div>
+          <div className="field">
+            <label>Reply speed (English &amp; Hindi)</label>
+            <select className="select" value={values.voice_speed || 'fast'} onChange={(e) => set('voice_speed', e.target.value)}>
+              <option value="fast">⚡ Fast — answers almost instantly (Flash v2.5, recommended for live demos)</option>
+              <option value="quality">🎙 Best quality — slightly slower (Multilingual v2)</option>
+            </select>
+            <span className="hint">Gujarati always uses Eleven v3. Both keep your voice ID.</span>
+          </div>
           <div className="row">
             <SaveBar />
             <VoiceCheck />

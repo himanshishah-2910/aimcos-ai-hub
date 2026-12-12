@@ -9,7 +9,7 @@ import { detectLangFromText } from '@/lib/lang';
   status: idle | listening | hearing | thinking | speaking | paused
   lang: language the person last spoke ('en' | 'hi' | 'gu')
 */
-export function useVoiceLoop({ handler, silenceMs = 1300, noSpeechMs = 10000, onError, onReply }) {
+export function useVoiceLoop({ handler, silenceMs = 750, noSpeechMs = 10000, onError, onReply }) {
   const [status, setStatus] = useState('idle');
   const [messages, setMessages] = useState([]);
   const [interim, setInterim] = useState('');

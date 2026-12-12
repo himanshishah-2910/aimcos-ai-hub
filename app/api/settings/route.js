@@ -7,6 +7,7 @@ const PLAIN_KEYS = [
   'openai_model',
   'eleven_voice_id',
   'eleven_voice_id_gu',
+  'voice_speed',
   'gmail_user',
   'sender_name',
   'signature',

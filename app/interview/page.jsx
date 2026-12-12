@@ -201,7 +201,7 @@ function Interviewer() {
   const msgsRef = useRef([]);
   const v = useVoiceLoop({
     handler,
-    silenceMs: 1800,
+    silenceMs: 1100,
     noSpeechMs: 15000,
     onError: (m) => toast(m, 'error'),
     onReply: (res) => {
