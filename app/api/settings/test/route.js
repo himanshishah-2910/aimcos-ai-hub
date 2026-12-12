@@ -1,6 +1,7 @@
 import { api, json, body } from '@/lib/server';
 import { chat } from '@/lib/ai';
 import { testGmail } from '@/lib/mail';
+import { elevenSpeak } from '@/lib/eleven';
 
 export const maxDuration = 60;
 
@@ -16,27 +17,8 @@ export const POST = api(async (req, ctx) => {
       const r = await testGmail(s);
       return json({ ok: true, message: `Gmail connected ✓ — ${r.messages} mails in inbox, ${r.unseen} unread` });
     }
-    if (what === 'eleven') {
-      if (!s.eleven_key) return json({ ok: false, message: 'ElevenLabs key not saved' });
-      const r = await fetch('https://api.elevenlabs.io/v1/user/subscription', {
-        headers: { 'xi-api-key': s.eleven_key.trim() },
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        // keys limited to TTS only cannot read subscription — try a tiny TTS call
-        const t = await fetch(
-          `https://api.elevenlabs.io/v1/text-to-speech/${s.eleven_voice_id || 'EXAVITQu4vr4xnSDxMaL'}`,
-          {
-            method: 'POST',
-            headers: { 'xi-api-key': s.eleven_key.trim(), 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: 'Hi', model_id: s.eleven_model || 'eleven_multilingual_v2' }),
-          }
-        );
-        if (t.ok) return json({ ok: true, message: 'ElevenLabs connected ✓ (voice works)' });
-        return json({ ok: false, message: `ElevenLabs: ${d?.detail?.message || (await t.text()).slice(0, 160)}` });
-      }
-      const left = (d.character_limit || 0) - (d.character_count || 0);
-      return json({ ok: true, message: `ElevenLabs connected ✓ — plan: ${d.tier}, characters left: ${left}` });
+    if (what === 'voice') {
+      return json(await checkVoice(s));
     }
     if (what === 'serper') {
       if (!s.serper_key) return json({ ok: false, message: 'Serper key not saved' });
@@ -63,3 +45,80 @@ export const POST = api(async (req, ctx) => {
     return json({ ok: false, message: e.message });
   }
 });
+
+const NAMES = { en: 'English', hi: 'Hindi', gu: 'Gujarati' };
+const SAMPLE = {
+  en: 'Hello, this is a quick voice test.',
+  hi: 'नमस्ते, यह एक छोटा सा वॉइस टेस्ट है।',
+  gu: 'નમસ્તે, આ એક નાનો વોઇસ ટેસ્ટ છે.',
+};
+
+async function voiceInfo(key, id) {
+  const r = await fetch(`https://api.elevenlabs.io/v1/voices/${id}`, { headers: { 'xi-api-key': key } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d?.detail?.message || `Voice ID ${id} not found in your ElevenLabs account`);
+  return d;
+}
+
+async function checkVoice(s) {
+  const key = (s.eleven_key || '').trim();
+  if (!key) return { ok: false, message: 'ElevenLabs API key is not saved.' };
+  if (!key.startsWith('sk_'))
+    return { ok: false, message: 'The API key box does not hold an ElevenLabs API key (it must start with sk_). It looks like the Voice ID was pasted there. Get the key from elevenlabs.io → Settings → API Keys.' };
+  const mainId = (s.eleven_voice_id || '').trim();
+  if (!mainId) return { ok: false, message: 'Voice ID is not saved.' };
+  const guId = (s.eleven_voice_id_gu || '').trim();
+  const rows = [];
+  const infos = {};
+  for (const id of [...new Set([mainId, guId].filter(Boolean))]) {
+    try {
+      infos[id] = await voiceInfo(key, id);
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  }
+  for (const lang of ['en', 'hi', 'gu']) {
+    const id = lang === 'gu' && guId ? guId : mainId;
+    const v = infos[id];
+    const verified = (v.verified_languages || []).map((x) => String(x.language || '').toLowerCase());
+    const label = String(v.labels?.language || '').toLowerCase();
+    const native = verified.includes(lang) || label === lang || (lang === 'hi' && /hindi/.test(label));
+    let works = false;
+    let err = '';
+    try {
+      await elevenSpeak({ ...s }, SAMPLE[lang], lang);
+      works = true;
+    } catch (e) {
+      err = e.message;
+    }
+    let status;
+    let note;
+    if (!works) {
+      status = 'no';
+      note = `Does not work: ${err}`;
+    } else if (native) {
+      status = 'yes';
+      note = 'Supported — this voice is made for this language';
+    } else if (lang === 'en') {
+      status = 'yes';
+      note = 'Works (English is supported by every voice)';
+    } else {
+      status = 'warn';
+      note =
+        lang === 'gu'
+          ? 'Speaks, but this voice is not trained for Gujarati — it may sound like a Hindi/foreign accent. Add a Gujarati voice ID for best results.'
+          : 'Speaks, but this voice is not trained for Hindi — accent may not be natural.';
+    }
+    rows.push({ lang, language: NAMES[lang], voice: v.name, voice_id: id, status, note });
+  }
+  const main = infos[mainId];
+  const desc = [main.labels?.gender, main.labels?.accent, main.labels?.language && `lang: ${main.labels.language}`]
+    .filter(Boolean)
+    .join(', ');
+  const ok = rows.every((r) => r.status !== 'no');
+  return {
+    ok,
+    message: `Voice "${main.name}"${desc ? ` (${desc})` : ''} — ${ok ? 'connected ✓' : 'problem found'}`,
+    rows,
+  };
+}

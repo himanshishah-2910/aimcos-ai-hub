@@ -5,11 +5,8 @@ export const dynamic = 'force-dynamic';
 const SECRET_KEYS = ['openai_key', 'eleven_key', 'gmail_pass', 'serper_key', 'brave_key'];
 const PLAIN_KEYS = [
   'openai_model',
-  'tts_provider',
   'eleven_voice_id',
-  'eleven_model',
-  'eleven_model_gu',
-  'openai_voice',
+  'eleven_voice_id_gu',
   'gmail_user',
   'sender_name',
   'signature',
@@ -39,6 +36,8 @@ export const POST = api(async (req, ctx) => {
   for (const k of SECRET_KEYS) {
     if (!(k in values)) continue;
     const v = String(values[k] ?? '').trim();
+    if (k === 'eleven_key' && v && v !== '__clear__' && !v.startsWith('sk_'))
+      return json({ error: 'That is not an ElevenLabs API key — it must start with sk_ (the Voice ID goes in the Voice ID box).' }, 400);
     if (v === '__clear__') out[k] = '';
     else if (v) out[k] = v;
   }

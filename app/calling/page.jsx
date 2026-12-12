@@ -1,9 +1,9 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Shell, { apiFetch, useHub, LangPicker } from '@/components/Shell';
+import Shell, { apiFetch, useHub } from '@/components/Shell';
 import Orb, { STATUS_TEXT } from '@/components/Orb';
 import { useVoiceLoop } from '@/components/useVoiceLoop';
-import { Conversation, Composer, fullDate } from '@/components/ui';
+import { Conversation, Composer, fullDate, LangChip } from '@/components/ui';
 
 const ROLE_PRESETS = {
   'Receptionist / Front Desk': 'Greet callers, understand why they are calling, answer basic questions about the company, and take a message with name, phone number and purpose.',
@@ -27,7 +27,7 @@ const EMPTY = {
 };
 
 function CallingAgent() {
-  const { lang, setLang, toast } = useHub();
+  const { toast } = useHub();
   const [agent, setAgent] = useState(EMPTY);
   const [agentId, setAgentId] = useState(null);
   const [saved, setSaved] = useState([]);
@@ -53,14 +53,13 @@ function CallingAgent() {
   const upd = (k, v) => setAgent((a) => ({ ...a, [k]: v }));
 
   const handler = useCallback(
-    async (text, msgs) => apiFetch('/api/calling/turn', { body: { agent: agentRef.current, messages: msgs, lang } }),
-    [lang]
+    async (text, msgs, lang) => apiFetch('/api/calling/turn', { body: { agent: agentRef.current, messages: msgs, lang } }),
+    []
   );
   const msgsRef = useRef([]);
   const v = useVoiceLoop({
     handler,
-    lang,
-    silenceMs: 1400,
+    silenceMs: 1200,
     onError: (m) => toast(m, 'error'),
     onReply: (res) => {
       if (res?.ended) {
@@ -160,7 +159,7 @@ function CallingAgent() {
           <div className="field">
             <label>First message (greeting)</label>
             <textarea className="textarea" style={{ minHeight: 80 }} value={agent.greeting} onChange={(e) => upd('greeting', e.target.value)} />
-            <span className="hint">Written in English? It is spoken as-is in English calls; for Hindi/Gujarati calls the AI greets in that language.</span>
+            <span className="hint">Spoken exactly as written. After that the agent answers in whatever language the caller speaks.</span>
           </div>
           <div className="field">
             <label>Website — the agent learns from it</label>
@@ -198,13 +197,13 @@ function CallingAgent() {
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(360px, 420px) 1fr', gap: 20, alignItems: 'start' }} className="call-area">
         <div className="phone">
           <div className="phone-screen">
-            <LangPicker lang={lang} setLang={(l) => !inCall && setLang(l)} />
+            <LangChip lang={v.lang} />
             <div className="phone-sub" style={{ marginTop: 8 }}>{inCall ? '● Live test call' : 'Test call'}</div>
             <Orb status={inCall ? v.status : 'idle'} size={210} onClick={v.status === 'speaking' ? v.interrupt : undefined} />
             <div className="phone-name">{agent.name}</div>
             <div className="phone-sub">{agent.role} · {agent.company}</div>
             <div className="timer" style={{ fontSize: '2rem' }}>{inCall ? timer : '00:00'}</div>
-            <div className="phone-sub" style={{ minHeight: 24 }}>{inCall ? (v.interim ? `“${v.interim}”` : STATUS_TEXT[v.status]?.[lang]) : 'Press the green button to call'}</div>
+            <div className="phone-sub" style={{ minHeight: 24 }}>{inCall ? (v.interim && v.interim.length > 3 ? `“${v.interim}”` : STATUS_TEXT[v.status]?.[v.lang]) : 'Press the green button to call'}</div>
             <div className="call-btns">
               {!inCall ? (
                 <button className="call-btn go" onClick={startCall} title="Start test call">📞</button>

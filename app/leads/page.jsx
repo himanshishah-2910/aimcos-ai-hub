@@ -17,27 +17,58 @@ function fill(t, lead) {
     .replace(/\{\{\s*website\s*\}\}/gi, lead.website || '');
 }
 
-function MailModal({ leads, keyword, onClose, onSent }) {
-  const { toast, lang } = useHub();
+function DraftsModal({ leads, keyword, onClose }) {
+  const { toast } = useHub();
   const targets = leads.filter((l) => l.emails?.length);
+  const blank = { name: '', subject: '', body: '' };
+  const [drafts, setDrafts] = useState([]);
+  const [cur, setCur] = useState(blank);
+  const [curId, setCurId] = useState(null);
   const [offer, setOffer] = useState('AI automation for your business — AI calling agents, WhatsApp bots and lead generation that save time and grow sales');
-  const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('');
+  const [mailLang, setMailLang] = useState('en');
   const [aiBusy, setAiBusy] = useState(false);
-  const [mailLang, setMailLang] = useState(lang === 'gu' ? 'gu' : lang === 'hi' ? 'hi' : 'en');
+  const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState({});
   const [sending, setSending] = useState(false);
 
-  const draft = async () => {
+  const load = useCallback(() => apiFetch('/api/records?kind=mail_template').then((d) => setDrafts(d.items)).catch(() => {}), []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const upd = (k, v) => setCur((c) => ({ ...c, [k]: v }));
+
+  const aiWrite = async () => {
     setAiBusy(true);
     try {
       const d = await apiFetch('/api/leads/draft', { body: { offer, keyword, lang: mailLang } });
-      setSubject(d.subject);
-      setBody(d.body);
+      setCur((c) => ({ ...c, subject: d.subject, body: d.body, name: c.name || offer.slice(0, 40) }));
     } catch (e) {
       toast(e.message, 'error');
     }
     setAiBusy(false);
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const d = await apiFetch('/api/records', { body: { kind: 'mail_template', id: curId, data: { ...cur, name: cur.name || cur.subject || 'Untitled draft' } } });
+      setCurId(d.item.id);
+      load();
+      toast('Draft saved ✓', 'ok');
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+    setSaving(false);
+  };
+
+  const remove = async (id) => {
+    await apiFetch(`/api/records?id=${id}`, { method: 'DELETE' }).catch(() => {});
+    if (id === curId) {
+      setCur(blank);
+      setCurId(null);
+    }
+    load();
   };
 
   const sendAll = async () => {
@@ -48,7 +79,7 @@ function MailModal({ leads, keyword, onClose, onSent }) {
       setStatus((s) => ({ ...s, [l.id]: 'sending' }));
       try {
         await apiFetch('/api/mail/send', {
-          body: { to: l.emails[0], subject: fill(subject, l), body: fill(body, l), source: 'lead-scraper', lead: l.name },
+          body: { to: l.emails[0], subject: fill(cur.subject, l), body: fill(cur.body, l), source: 'lead-scraper', lead: l.name },
         });
         ok++;
         setStatus((s) => ({ ...s, [l.id]: 'sent' }));
@@ -58,65 +89,107 @@ function MailModal({ leads, keyword, onClose, onSent }) {
       await new Promise((r) => setTimeout(r, 1200));
     }
     setSending(false);
-    toast(`${ok} email(s) sent ✓ — they also appear in the Mail Agent's Sent tab`, 'ok');
-    onSent?.(ok);
+    toast(`${ok} email(s) sent ✓ — also visible in the Mail Agent's Sent tab`, 'ok');
   };
 
-  const preview = targets[0];
+  const preview = targets[0] || { name: 'Sample Company Pvt Ltd', emails: ['info@samplecompany.com'] };
+
   return (
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && !sending && onClose()}>
-      <div className="modal theme-leads">
+      <div className="modal theme-leads" style={{ maxWidth: 1280 }}>
         <div className="card-title">
-          <h2 style={{ fontSize: '1.6rem' }}>✉️ Send Mail to {targets.length} Lead{targets.length !== 1 ? 's' : ''}</h2>
-          <button className="btn btn-ghost" onClick={onClose} disabled={sending}>✕</button>
+          <h2 style={{ fontSize: '1.7rem' }}>✍️ Email Drafts</h2>
+          <button className="btn btn-ghost" onClick={onClose} disabled={sending}>✕ Close</button>
         </div>
-        {targets.length < leads.length && (
-          <div className="test-msg bad" style={{ marginBottom: 16 }}>{leads.length - targets.length} selected lead(s) have no email and will be skipped.</div>
-        )}
-        <div className="field">
-          <label>What do you want to offer? (AI writes the mail)</label>
-          <div className="row">
-            <input className="input grow" value={offer} onChange={(e) => setOffer(e.target.value)} />
-            <select className="select" style={{ width: 140 }} value={mailLang} onChange={(e) => setMailLang(e.target.value)}>
-              <option value="en">English</option>
-              <option value="hi">Hindi</option>
-              <option value="gu">Gujarati</option>
-            </select>
-            <button className="btn btn-primary" onClick={draft} disabled={aiBusy || !offer}>
-              {aiBusy ? <span className="spinner" /> : '✨'} AI Write Draft
-            </button>
-          </div>
-        </div>
-        <div className="field">
-          <label>Subject</label>
-          <input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject line" />
-        </div>
-        <div className="field">
-          <label>Message — use {'{{company}}'} for the company name</label>
-          <textarea className="textarea" style={{ minHeight: 220 }} value={body} onChange={(e) => setBody(e.target.value)} />
-        </div>
-        {preview && body && (
-          <div className="rcard" style={{ marginBottom: 18, background: '#fffbeb', borderColor: '#fde68a' }}>
-            <div className="rcard-head">👁 Preview for {preview.name} ({preview.emails[0]})</div>
-            <b>{fill(subject, preview)}</b>
-            <pre style={{ marginTop: 8 }}>{fill(body, preview)}</pre>
-          </div>
-        )}
-        {Object.keys(status).length > 0 && (
-          <div className="send-status" style={{ marginBottom: 16 }}>
-            {targets.map((l) => (
-              <div key={l.id} className="send-row">
-                <span>{l.name} — {l.emails[0]}</span>
-                <span style={{ color: status[l.id] === 'sent' ? 'var(--ok)' : status[l.id]?.startsWith('error') ? 'var(--bad)' : 'var(--muted)' }}>
-                  {status[l.id] === 'sent' ? '✓ Sent' : status[l.id] === 'sending' ? 'Sending…' : status[l.id] || 'Waiting'}
-                </span>
+        <div style={{ display: 'grid', gridTemplateColumns: '280px 1fr 1fr', gap: 22 }} className="drafts-grid">
+          {/* saved drafts */}
+          <div>
+            <button className="btn btn-primary btn-block" onClick={() => { setCur(blank); setCurId(null); setStatus({}); }}>➕ New draft</button>
+            <div className="section-label" style={{ marginTop: 18 }}>Saved drafts</div>
+            {drafts.length === 0 && <div className="hint">No saved drafts yet</div>}
+            {drafts.map((d) => (
+              <div key={d.id} className="history-item" style={curId === d.id ? { borderColor: 'var(--c1)', background: 'var(--soft)' } : {}} onClick={() => { setCur({ ...blank, ...d.data }); setCurId(d.id); setStatus({}); }}>
+                <div style={{ minWidth: 0 }}>
+                  <b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.data.name}</b>
+                  <div className="hint" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.data.subject}</div>
+                </div>
+                <button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); remove(d.id); }}>🗑</button>
               </div>
             ))}
           </div>
-        )}
-        <button className="btn btn-green btn-xl btn-block" onClick={sendAll} disabled={sending || !subject || !body || !targets.length}>
-          {sending ? <span className="spinner" /> : '✈'} Send to {targets.length} lead{targets.length !== 1 ? 's' : ''}
-        </button>
+
+          {/* editor */}
+          <div>
+            <div className="field">
+              <label>Draft name</label>
+              <input className="input" value={cur.name} onChange={(e) => upd('name', e.target.value)} placeholder="e.g. AI Audit offer — manufacturers" />
+            </div>
+            <div className="field">
+              <label>✨ Let AI write it — what do you offer?</label>
+              <textarea className="textarea" style={{ minHeight: 70 }} value={offer} onChange={(e) => setOffer(e.target.value)} />
+              <div className="row">
+                <select className="select" style={{ width: 160 }} value={mailLang} onChange={(e) => setMailLang(e.target.value)}>
+                  <option value="en">English</option>
+                  <option value="hi">Hindi</option>
+                  <option value="gu">Gujarati</option>
+                </select>
+                <button className="btn btn-primary grow" onClick={aiWrite} disabled={aiBusy || !offer}>
+                  {aiBusy ? <span className="spinner" /> : '✨'} AI Write Draft
+                </button>
+              </div>
+            </div>
+            <div className="field">
+              <label>Subject</label>
+              <input className="input" value={cur.subject} onChange={(e) => upd('subject', e.target.value)} placeholder="Subject line" />
+            </div>
+            <div className="field">
+              <label>Message — {'{{company}}'} becomes each company’s name</label>
+              <textarea className="textarea" style={{ minHeight: 260 }} value={cur.body} onChange={(e) => upd('body', e.target.value)} placeholder="Dear {{company}} Team, ..." />
+            </div>
+            <button className="btn btn-soft btn-block btn-lg" onClick={save} disabled={saving || (!cur.subject && !cur.body)}>
+              {saving ? <span className="spinner dark" /> : '💾'} {curId ? 'Update draft' : 'Save draft'}
+            </button>
+          </div>
+
+          {/* preview + send */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="section-label" style={{ margin: 0 }}>Preview — how the email will look</div>
+            <div style={{ border: '2px solid var(--line)', borderRadius: 18, overflow: 'hidden', background: '#fff' }}>
+              <div style={{ background: '#f9fafb', padding: '14px 18px', borderBottom: '1px solid var(--line)' }}>
+                <div className="hint">To: {preview.name} &lt;{preview.emails[0]}&gt;</div>
+                <div style={{ fontWeight: 800, fontSize: '1.15rem', marginTop: 4 }}>{fill(cur.subject, preview) || <span className="hint">(subject)</span>}</div>
+              </div>
+              <pre style={{ padding: 18, margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '1rem', lineHeight: 1.6, minHeight: 260, maxHeight: 380, overflowY: 'auto' }}>
+                {fill(cur.body, preview) || 'Write or generate a draft to see the preview here.'}
+              </pre>
+            </div>
+            {targets.length > 0 ? (
+              <>
+                {leads.length > targets.length && <div className="test-msg bad">{leads.length - targets.length} selected lead(s) have no email and will be skipped.</div>}
+                <button className="btn btn-green btn-xl btn-block" onClick={sendAll} disabled={sending || !cur.subject || !cur.body}>
+                  {sending ? <span className="spinner" /> : '✈'} Send to {targets.length} selected lead{targets.length !== 1 ? 's' : ''}
+                </button>
+              </>
+            ) : (
+              <div className="test-msg" style={{ background: '#fff7ed', color: '#9a3412' }}>
+                To send: close this, tick leads with an email in the table, then press <b>✉️ Send Mail to Leads</b>. Your saved draft will be here.
+              </div>
+            )}
+            {Object.keys(status).length > 0 && (
+              <div className="send-status">
+                {targets.map((l) => (
+                  <div key={l.id} className="send-row">
+                    <span>{l.name} — {l.emails[0]}</span>
+                    <span style={{ color: status[l.id] === 'sent' ? 'var(--ok)' : status[l.id]?.startsWith('error') ? 'var(--bad)' : 'var(--muted)' }}>
+                      {status[l.id] === 'sent' ? '✓ Sent' : status[l.id] === 'sending' ? 'Sending…' : status[l.id] || 'Waiting'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        <style>{`@media (max-width:1100px){.drafts-grid{grid-template-columns:1fr !important}}`}</style>
       </div>
     </div>
   );
@@ -232,6 +305,23 @@ function LeadScraper() {
     XLSX.writeFile(wb, `${name}.xlsx`);
   };
 
+  const removeLeads = (ids) => {
+    const next = leads.filter((l) => !ids.has(l.id));
+    setLeads(next);
+    setPicked((p) => new Set([...p].filter((id) => !ids.has(id))));
+    if (searchId) saveSearch(next).catch(() => {});
+  };
+
+  const newSearch = () => {
+    setLeads([]);
+    setPicked(new Set());
+    setSearchId(null);
+    setSource('');
+    setPhase('idle');
+    setForm((f) => ({ ...f, keyword: '' }));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const toggle = (id) =>
     setPicked((p) => {
       const n = new Set(p);
@@ -248,6 +338,12 @@ function LeadScraper() {
       <div className="card" style={{ marginBottom: 22 }}>
         <div className="card-title">
           <h2 style={{ fontSize: '1.6rem' }}>🎯 Scrape leads from the internet</h2>
+          <div className="row">
+            <button className="btn btn-soft btn-lg" onClick={() => setShowMail(true)}>✍️ Email Drafts</button>
+            {(leads.length > 0 || phase === 'done') && (
+              <button className="btn btn-ghost btn-lg" onClick={newSearch} disabled={busy}>🆕 New Search</button>
+            )}
+          </div>
         </div>
         <div className="lead-search">
           <div className="field" style={{ margin: 0 }}>
@@ -297,6 +393,7 @@ function LeadScraper() {
             <div className="row">
               <button className="btn btn-ghost" onClick={() => setPicked(allPicked ? new Set() : new Set(shown.map((l) => l.id)))}>{allPicked ? 'Unselect all' : 'Select all'}</button>
               <button className="btn btn-soft" onClick={() => saveSearch(leads).then(() => toast('Search saved ✓', 'ok')).catch((e) => toast(e.message, 'error'))}>💾 Save</button>
+              <button className="btn btn-ghost" disabled={!picked.size || busy} onClick={() => removeLeads(new Set(picked))}>🗑 Remove{picked.size ? ` (${picked.size})` : ''}</button>
               <button className="btn btn-soft" onClick={exportExcel}>⬇ Excel{picked.size ? ` (${picked.size})` : ''}</button>
               <button className="btn btn-green btn-lg" disabled={!picked.size} onClick={() => setShowMail(true)}>✉️ Send Mail to Leads</button>
             </div>
@@ -310,6 +407,7 @@ function LeadScraper() {
                   <th>Email</th>
                   <th>Phone</th>
                   <th>Address / Info</th>
+                  <th style={{ width: 60 }}></th>
                 </tr>
               </thead>
               <tbody>
@@ -334,6 +432,9 @@ function LeadScraper() {
                       {l.address && <div>{l.address}</div>}
                       {l.category && <div className="lead-sub">{l.category}</div>}
                       {l.snippet && <div className="lead-sub">{l.snippet.slice(0, 140)}</div>}
+                    </td>
+                    <td>
+                      <button className="btn btn-ghost btn-sm" title="Remove this lead" disabled={busy} onClick={(e) => { e.stopPropagation(); removeLeads(new Set([l.id])); }}>🗑</button>
                     </td>
                   </tr>
                 ))}
@@ -377,12 +478,7 @@ function LeadScraper() {
       </div>
 
       {showMail && (
-        <MailModal
-          leads={leads.filter((l) => picked.has(l.id))}
-          keyword={form.keyword}
-          onClose={() => setShowMail(false)}
-          onSent={() => {}}
-        />
+        <DraftsModal leads={leads.filter((l) => picked.has(l.id))} keyword={form.keyword} onClose={() => setShowMail(false)} />
       )}
     </>
   );

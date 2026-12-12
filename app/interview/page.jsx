@@ -1,9 +1,9 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Shell, { apiFetch, useHub, LangPicker } from '@/components/Shell';
+import Shell, { apiFetch, useHub } from '@/components/Shell';
 import Orb, { STATUS_TEXT } from '@/components/Orb';
 import { useVoiceLoop } from '@/components/useVoiceLoop';
-import { Conversation, Composer, fullDate } from '@/components/ui';
+import { Conversation, Composer, fullDate, LangChip } from '@/components/ui';
 
 const PRESET_ROLES = [
   'Back Office Assistant',
@@ -106,7 +106,7 @@ function Report({ data, onClose }) {
 }
 
 function Interviewer() {
-  const { lang, setLang, toast } = useHub();
+  const { toast } = useHub();
   const [setup, setSetup] = useState({
     candidate: '',
     role: PRESET_ROLES[0],
@@ -167,7 +167,7 @@ function Interviewer() {
   };
 
   const handler = useCallback(
-    async (text, msgs) => {
+    async (text, msgs, lang) => {
       const elapsed = (Date.now() - startRef.current) / 60000;
       const timeUp = elapsed >= (setupRef.current.minutes || 5);
       const d = await apiFetch('/api/interview/turn', {
@@ -175,7 +175,7 @@ function Interviewer() {
       });
       return d;
     },
-    [lang]
+    []
   );
 
   const makeReport = useCallback(
@@ -184,7 +184,7 @@ function Interviewer() {
       setPhase('report');
       try {
         const d = await apiFetch('/api/interview/report', { body: { setup: setupRef.current, messages: msgs } });
-        const rec = { setup: setupRef.current, report: d.report, messages: msgs, lang };
+        const rec = { setup: setupRef.current, report: d.report, messages: msgs };
         const saved = await apiFetch('/api/records', { body: { kind: 'interview', data: rec } });
         setReportData({ ...rec, created: saved.item?.created_at });
         loadSaved();
@@ -195,14 +195,14 @@ function Interviewer() {
       }
       setReportBusy(false);
     },
-    [loadSaved, toast, lang]
+    [loadSaved, toast]
   );
 
   const msgsRef = useRef([]);
   const v = useVoiceLoop({
     handler,
-    lang,
-    silenceMs: 2200,
+    silenceMs: 1800,
+    noSpeechMs: 15000,
     onError: (m) => toast(m, 'error'),
     onReply: (res) => {
       if (res?.ended) makeReport(msgsRef.current);
@@ -348,10 +348,10 @@ function Interviewer() {
                 <span className="chip" style={{ background: 'rgba(255,255,255,.14)', color: '#fff', fontSize: '1rem' }}>
                   🧑‍💼 {setup.role} · {setup.candidate || 'Candidate'}
                 </span>
-                <LangPicker lang={lang} setLang={setLang} />
+                <LangChip lang={v.lang} />
               </div>
               <Orb status={v.status} size={250} onClick={v.status === 'speaking' ? v.interrupt : undefined} />
-              <div className="stage-status">{phase === 'live' ? STATUS_TEXT[v.status]?.[lang] : 'AI Interviewer “Aria” is ready'}</div>
+              <div className="stage-status">{phase === 'live' ? STATUS_TEXT[v.status]?.[v.lang] : 'AI Interviewer “Aria” is ready'}</div>
               {phase === 'live' ? (
                 <>
                   <div className="timer">{mm}:{ss}</div>

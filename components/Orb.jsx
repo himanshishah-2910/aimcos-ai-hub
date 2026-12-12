@@ -5,6 +5,7 @@ import { getLevel } from '@/lib/voice';
 const PALETTE = {
   idle: ['#8b5cf6', '#6366f1', '#ec4899'],
   listening: ['#10b981', '#22d3ee', '#84cc16'],
+  hearing: ['#22c55e', '#06b6d4', '#facc15'],
   thinking: ['#f59e0b', '#f97316', '#eab308'],
   speaking: ['#06b6d4', '#8b5cf6', '#ec4899'],
   paused: ['#94a3b8', '#64748b', '#a78bfa'],
@@ -29,7 +30,13 @@ export default function Orb({ status = 'idle', size = 260, onClick }) {
       const t = (now - t0) / 1000;
       const st = statusRef.current;
       const target =
-        st === 'speaking' ? getLevel() : st === 'listening' ? 0.18 + Math.sin(t * 3) * 0.06 : st === 'thinking' ? 0.12 : 0.05;
+        st === 'speaking'
+          ? getLevel()
+          : st === 'listening' || st === 'hearing'
+          ? 0.12 + Math.sin(t * 3) * 0.04 + getLevel() * 0.8
+          : st === 'thinking'
+          ? 0.12
+          : 0.05;
       level += (target - level) * 0.18;
       const [c1, c2, c3] = PALETTE[st] || PALETTE.idle;
       const cx = size / 2;
@@ -125,7 +132,8 @@ export default function Orb({ status = 'idle', size = 260, onClick }) {
 
 export const STATUS_TEXT = {
   idle: { en: 'Ready', hi: 'तैयार', gu: 'તૈયાર' },
-  listening: { en: 'Listening…', hi: 'सुन रही हूँ…', gu: 'સાંભળું છું…' },
+  listening: { en: 'Listening… speak in any language', hi: 'सुन रही हूँ… किसी भी भाषा में बोलिए', gu: 'સાંભળું છું… કોઈ પણ ભાષામાં બોલો' },
+  hearing: { en: 'Hearing you…', hi: 'सुन रही हूँ…', gu: 'સાંભળું છું…' },
   thinking: { en: 'Thinking…', hi: 'सोच रही हूँ…', gu: 'વિચારું છું…' },
   speaking: { en: 'Speaking…', hi: 'बोल रही हूँ…', gu: 'બોલું છું…' },
   paused: { en: 'Paused — tap mic to continue', hi: 'रुका हुआ — माइक दबाएँ', gu: 'થોભ્યું — માઈક દબાવો' },

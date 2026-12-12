@@ -1,27 +1,33 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { listen, speak, stopSpeaking, unlockAudio } from '@/lib/voice';
+import { detectLangFromText } from '@/lib/lang';
 
 /*
-  Hands-free voice conversation loop.
-  handler(userText | null, history) -> Promise<{ reply, end?, ...extra }>
-  status: idle | listening | thinking | speaking | paused
+  Hands-free voice conversation with automatic language detection.
+  handler(userText | null, history, lang) -> Promise<{ reply, end? }>
+  status: idle | listening | hearing | thinking | speaking | paused
+  lang: language the person last spoke ('en' | 'hi' | 'gu')
 */
-export function useVoiceLoop({ handler, lang, voice, silenceMs = 1600, onError, onReply }) {
+export function useVoiceLoop({ handler, silenceMs = 1300, noSpeechMs = 10000, onError, onReply }) {
   const [status, setStatus] = useState('idle');
   const [messages, setMessages] = useState([]);
   const [interim, setInterim] = useState('');
   const [active, setActive] = useState(false);
+  const [lang, setLang] = useState('en');
   const activeRef = useRef(false);
   const msgsRef = useRef([]);
   const ctrlRef = useRef(null);
   const typedRef = useRef(false);
   const busyRef = useRef(false);
   const emptyRef = useRef(0);
-  const langRef = useRef(lang);
+  const langRef = useRef('en');
   const handlerRef = useRef(handler);
-  langRef.current = lang;
   handlerRef.current = handler;
+  const errRef = useRef(onError);
+  errRef.current = onError;
+  const replyRef = useRef(onReply);
+  replyRef.current = onReply;
 
   const push = (m) => {
     msgsRef.current = [...msgsRef.current, { ...m, at: Date.now() }];
@@ -37,24 +43,41 @@ export function useVoiceLoop({ handler, lang, voice, silenceMs = 1600, onError, 
     setStatus('idle');
   }, []);
 
+  const processRef = useRef(null);
+
   const listenNext = useCallback(async () => {
     if (!activeRef.current || busyRef.current) return;
     setStatus('listening');
     setInterim('');
-    const ctrl = listen(langRef.current, { onInterim: setInterim, silenceMs });
+    const ctrl = listen({
+      silenceMs,
+      noSpeechMs,
+      onState: (st) => {
+        if (st === 'speech') {
+          setStatus('hearing');
+          setInterim('🎙 …');
+        } else if (st === 'transcribing') {
+          setStatus('thinking');
+          setInterim('…');
+        } else if (st === 'listening') setStatus('listening');
+      },
+    });
     ctrlRef.current = ctrl;
-    let text = '';
+    let res;
     try {
-      text = await ctrl.promise;
+      res = await ctrl.promise;
     } catch (e) {
-      onError?.(e.message);
-      finish();
+      if (ctrlRef.current === ctrl) ctrlRef.current = null;
+      errRef.current?.(e.message);
+      if (/permission/i.test(e.message)) return finish();
+      setInterim('');
+      if (activeRef.current && !typedRef.current) return listenNext();
       return;
     }
     if (ctrlRef.current === ctrl) ctrlRef.current = null;
     setInterim('');
     if (!activeRef.current || typedRef.current) return;
-    if (!text) {
+    if (!res.text) {
       emptyRef.current += 1;
       if (emptyRef.current >= 3) {
         activeRef.current = false;
@@ -65,42 +88,49 @@ export function useVoiceLoop({ handler, lang, voice, silenceMs = 1600, onError, 
       return listenNext();
     }
     emptyRef.current = 0;
-    await processUser(text); // eslint-disable-line no-use-before-define
-  }, [silenceMs]); // eslint-disable-line react-hooks/exhaustive-deps
+    langRef.current = res.lang || 'en';
+    setLang(langRef.current);
+    await processRef.current(res.text, langRef.current);
+  }, [silenceMs, noSpeechMs, finish]);
 
   const processUser = useCallback(
-    async (text) => {
+    async (text, l) => {
       busyRef.current = true;
-      if (text !== null) push({ role: 'user', content: text });
+      if (text !== null) push({ role: 'user', content: text, lang: l });
       setStatus('thinking');
       let res;
       try {
-        res = await handlerRef.current(text, msgsRef.current);
+        res = await handlerRef.current(text, msgsRef.current, l || langRef.current);
       } catch (e) {
         busyRef.current = false;
-        onError?.(e.message);
-        setStatus(activeRef.current ? 'listening' : 'idle');
+        errRef.current?.(e.message);
         if (activeRef.current) listenNext();
+        else setStatus('idle');
         return;
       }
       const reply = res?.reply || '';
       if (reply) push({ role: 'assistant', content: reply });
-      onReply?.(res);
+      replyRef.current?.(res);
       if (reply) {
         setStatus('speaking');
-        await speak(reply, langRef.current, { voice });
+        try {
+          await speak(reply);
+        } catch (e) {
+          errRef.current?.(e.message);
+        }
       }
       busyRef.current = false;
       if (res?.end) {
         finish();
-        onReply?.({ ...res, ended: true });
+        replyRef.current?.({ ...res, ended: true });
         return;
       }
       if (activeRef.current) listenNext();
       else setStatus('idle');
     },
-    [voice, listenNext, finish] // eslint-disable-line react-hooks/exhaustive-deps
+    [listenNext, finish]
   );
+  processRef.current = processUser;
 
   const start = useCallback(
     async ({ agentFirst = false } = {}) => {
@@ -108,7 +138,7 @@ export function useVoiceLoop({ handler, lang, voice, silenceMs = 1600, onError, 
       emptyRef.current = 0;
       activeRef.current = true;
       setActive(true);
-      if (agentFirst) await processUser(null);
+      if (agentFirst) await processUser(null, langRef.current);
       else listenNext();
     },
     [processUser, listenNext]
@@ -138,7 +168,10 @@ export function useVoiceLoop({ handler, lang, voice, silenceMs = 1600, onError, 
         ctrlRef.current = null;
       }
       busyRef.current = false;
-      await processUser(text.trim());
+      const l = detectLangFromText(text);
+      langRef.current = l;
+      setLang(l);
+      await processUser(text.trim(), l);
       typedRef.current = false;
     },
     [processUser]
@@ -154,5 +187,5 @@ export function useVoiceLoop({ handler, lang, voice, silenceMs = 1600, onError, 
 
   useEffect(() => () => stop(), [stop]);
 
-  return { status, messages, interim, active, start, stop, resume, sendText, reset, interrupt, setMessages };
+  return { status, messages, interim, active, lang, start, stop, resume, sendText, reset, interrupt, setMessages };
 }

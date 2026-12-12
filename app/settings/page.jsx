@@ -1,18 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Shell, { apiFetch, useHub } from '@/components/Shell';
-import { speak, unlockAudio, lastTtsEngine } from '@/lib/voice';
-
-const ELEVEN_VOICES = [
-  ['EXAVITQu4vr4xnSDxMaL', 'Sarah — warm female'],
-  ['9BWtsMINqrJLrRacOk9x', 'Aria — expressive female'],
-  ['XB0fDUnXU5powFXDhCwa', 'Charlotte — calm female'],
-  ['pFZP5JQG7iQjIQuC4Bku', 'Lily — soft female'],
-  ['nPczCjzI2devNBz1zQrb', 'Brian — deep male'],
-  ['onwK4e9ZLuTAKqWW03F9', 'Daniel — confident male'],
-  ['pNInz6obpgDQGcFmaJgB', 'Adam — friendly male'],
-];
-const OPENAI_VOICES = ['nova', 'shimmer', 'coral', 'sage', 'alloy', 'ash', 'echo', 'onyx', 'fable'];
+import { speak, unlockAudio } from '@/lib/voice';
 
 function Secret({ name, label, secrets, values, set, placeholder }) {
   return (
@@ -53,6 +42,43 @@ function TestBtn({ what, label = 'Test connection' }) {
         {busy ? <span className="spinner dark" /> : '🔌'} {label}
       </button>
       {msg && <div className={`test-msg ${msg.ok ? 'ok' : 'bad'}`}>{msg.message}</div>}
+    </div>
+  );
+}
+
+function VoiceCheck() {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const icon = { yes: '✅', warn: '⚠️', no: '❌' };
+  return (
+    <div style={{ flex: 1, minWidth: 260 }}>
+      <button
+        className="btn btn-soft"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setRes(null);
+          try {
+            setRes(await apiFetch('/api/settings/test', { body: { what: 'voice' } }));
+          } catch (e) {
+            setRes({ ok: false, message: e.message });
+          }
+          setBusy(false);
+        }}
+      >
+        {busy ? <span className="spinner dark" /> : '🎧'} Check my voice
+      </button>
+      {res && (
+        <div className={`test-msg ${res.ok ? 'ok' : 'bad'}`}>
+          <div style={{ marginBottom: res.rows ? 8 : 0 }}>{res.message}</div>
+          {res.rows?.map((r) => (
+            <div key={r.lang} style={{ display: 'flex', gap: 8, padding: '4px 0', color: '#111827' }}>
+              <span>{icon[r.status]}</span>
+              <span><b>{r.language}</b> — {r.note}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -191,86 +217,39 @@ function SettingsPage() {
           <div className="set-head">
             <div className="set-icon" style={{ background: 'linear-gradient(135deg,#111827,#7c3aed)' }}>🔊</div>
             <div>
-              <h2>Voice — talking with feelings</h2>
-              <p>How the agents speak. ElevenLabs sounds the most human.</p>
+              <h2>Voice — ElevenLabs</h2>
+              <p>Every agent speaks only with your ElevenLabs voice. Language is detected automatically.</p>
             </div>
           </div>
           <ol className="steps">
-            <li>Sign up free at <a href="https://elevenlabs.io/app/sign-up" target="_blank" rel="noreferrer">elevenlabs.io</a></li>
-            <li>Open <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noreferrer">Settings → API Keys</a> → Create key (allow Text to Speech) → copy</li>
-            <li>No key? The system automatically uses OpenAI voice, then the free browser voice.</li>
+            <li><b>API key</b>: <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noreferrer">elevenlabs.io → Settings → API Keys</a> → Create key → turn on <b>Text to Speech</b> and <b>Speech to Text</b> → copy. It starts with <b>sk_</b>.</li>
+            <li><b>Voice ID</b>: <a href="https://elevenlabs.io/app/voice-lab" target="_blank" rel="noreferrer">My Voices</a> → open your voice → copy its ID (20 letters). This is a different thing from the API key.</li>
+            <li>Save → press <b>Check my voice</b>.</li>
           </ol>
+          <Secret name="eleven_key" label="ElevenLabs API key (starts with sk_)" secrets={secrets} values={values} set={set} placeholder="sk_..." />
           <div className="field">
-            <label>Voice engine</label>
-            <select className="select" value={values.tts_provider || ''} onChange={(e) => set('tts_provider', e.target.value)}>
-              <option value="">Auto (ElevenLabs → OpenAI → Browser)</option>
-              <option value="elevenlabs">ElevenLabs (most human)</option>
-              <option value="openai">OpenAI voice (cheap, uses OpenAI key)</option>
-              <option value="browser">Browser voice (free)</option>
-            </select>
-          </div>
-          <Secret name="eleven_key" label="ElevenLabs API key" secrets={secrets} values={values} set={set} placeholder="sk_..." />
-          <div className="grid2">
-            <div className="field">
-              <label>ElevenLabs voice</label>
-              <select className="select" value={ELEVEN_VOICES.some(([id]) => id === values.eleven_voice_id) ? values.eleven_voice_id : values.eleven_voice_id ? 'custom' : 'EXAVITQu4vr4xnSDxMaL'} onChange={(e) => set('eleven_voice_id', e.target.value === 'custom' ? '' : e.target.value)}>
-                {ELEVEN_VOICES.map(([id, n]) => (
-                  <option key={id} value={id}>{n}</option>
-                ))}
-                <option value="custom">Custom voice ID…</option>
-              </select>
-            </div>
-            <div className="field">
-              <label>Custom voice ID</label>
-              <input className="input" value={values.eleven_voice_id || ''} onChange={(e) => set('eleven_voice_id', e.target.value)} placeholder="paste from Voice Library" />
-            </div>
-          </div>
-          <div className="grid2">
-            <div className="field">
-              <label>Model (English / Hindi)</label>
-              <select className="select" value={values.eleven_model || 'eleven_multilingual_v2'} onChange={(e) => set('eleven_model', e.target.value)}>
-                <option value="eleven_multilingual_v2">Multilingual v2 (best quality)</option>
-                <option value="eleven_flash_v2_5">Flash v2.5 (fastest, half credits)</option>
-                <option value="eleven_v3">Eleven v3 (most expressive)</option>
-              </select>
-            </div>
-            <div className="field">
-              <label>Model for Gujarati</label>
-              <select className="select" value={values.eleven_model_gu || 'eleven_v3'} onChange={(e) => set('eleven_model_gu', e.target.value)}>
-                <option value="eleven_v3">Eleven v3 (supports Gujarati)</option>
-                <option value="eleven_multilingual_v2">Multilingual v2</option>
-              </select>
-            </div>
+            <label>Voice ID — English &amp; Hindi (main voice)</label>
+            <input className="input" value={values.eleven_voice_id || ''} onChange={(e) => set('eleven_voice_id', e.target.value)} placeholder="e.g. zmh5xhBvMzqR4ZlXgcgL" />
           </div>
           <div className="field">
-            <label>OpenAI voice (backup)</label>
-            <select className="select" value={values.openai_voice || 'nova'} onChange={(e) => set('openai_voice', e.target.value)}>
-              {OPENAI_VOICES.map((v) => (
-                <option key={v} value={v}>{v}</option>
-              ))}
-            </select>
+            <label>Voice ID — Gujarati (optional)</label>
+            <input className="input" value={values.eleven_voice_id_gu || ''} onChange={(e) => set('eleven_voice_id_gu', e.target.value)} placeholder="Leave empty to use the main voice for Gujarati too" />
+            <span className="hint">Only needed if the check below says your main voice is not made for Gujarati.</span>
           </div>
           <div className="row">
             <SaveBar />
-            <TestBtn what="eleven" label="Test ElevenLabs" />
-            <button
-              className="btn btn-soft"
-              onClick={async () => {
-                unlockAudio();
-                await speak('Namaste! I am your AIMCOS AI agent. How can I help you today?', 'en');
-                toast(`Voice played using: ${lastTtsEngine}`, 'ok');
-              }}
-            >
-              ▶ Hear EN
-            </button>
-            <button className="btn btn-soft" onClick={() => { unlockAudio(); speak('નમસ્તે! હું તમારો AIMCOS AI એજન્ટ છું. હું તમારી શું મદદ કરી શકું?', 'gu'); }}>
-              ▶ GU
-            </button>
-            <button className="btn btn-soft" onClick={() => { unlockAudio(); speak('नमस्ते! मैं आपका AIMCOS AI एजेंट हूँ। मैं आपकी क्या मदद कर सकती हूँ?', 'hi'); }}>
-              ▶ HI
-            </button>
+            <VoiceCheck />
           </div>
-          <p className="hint" style={{ marginTop: 10 }}>Save first, then press play to hear the voice.</p>
+          <div className="row" style={{ marginTop: 12 }}>
+            <span className="hint">Hear it:</span>
+            {[
+              ['English', 'Hello! I am your AIMCOS AI agent. How can I help you today?'],
+              ['हिंदी', 'नमस्ते! मैं आपकी AIMCOS AI एजेंट हूँ। मैं आपकी क्या मदद कर सकती हूँ?'],
+              ['ગુજરાતી', 'નમસ્તે! હું તમારી AIMCOS AI એજન્ટ છું. હું તમારી શું મદદ કરી શકું?'],
+            ].map(([l, t]) => (
+              <button key={l} className="btn btn-soft btn-sm" onClick={async () => { unlockAudio(); try { await speak(t); } catch (e) { toast(e.message, 'error'); } }}>▶ {l}</button>
+            ))}
+          </div>
         </div>
 
         {/* Search */}

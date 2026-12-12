@@ -22,8 +22,7 @@ Phone-call style rules:
 ${langRule(lang)}`;
   const msgs = [{ role: 'system', content: system }, ...cleanHistory(messages, 30)];
   if (!messages.length) {
-    if (agent.greeting && lang === (agent.greetingLang || 'en'))
-      return json({ reply: agent.greeting, end: false });
+    if (agent.greeting) return json({ reply: agent.greeting, end: false });
     msgs.push({
       role: 'user',
       content: `(Call connected. Open the call with your greeting${agent.greeting ? ` — based on: "${agent.greeting}"` : ''}.)`,

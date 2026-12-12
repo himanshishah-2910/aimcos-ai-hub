@@ -10,7 +10,7 @@ export const GET = api(async (req, ctx) => {
     user,
     ready: {
       ai: !!s.openai_key,
-      voice: !!(s.eleven_key || s.openai_key),
+      voice: !!(s.eleven_key && s.eleven_key.trim().startsWith('sk_') && s.eleven_voice_id),
       gmail: !!(s.gmail_user && s.gmail_pass),
       search: true,
       searchKey: !!(s.serper_key || s.brave_key),

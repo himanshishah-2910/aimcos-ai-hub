@@ -1,22 +1,14 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Shell, { apiFetch, useHub, LangPicker } from '@/components/Shell';
+import Shell, { apiFetch, useHub } from '@/components/Shell';
 import Orb, { STATUS_TEXT } from '@/components/Orb';
 import { useVoiceLoop } from '@/components/useVoiceLoop';
-import { Avatar, Conversation, Composer, shortDate, fullDate } from '@/components/ui';
+import { Avatar, Conversation, Composer, shortDate, fullDate, LangChip } from '@/components/ui';
 import { speechSupported } from '@/lib/voice';
 
-const GREETING = {
-  en: 'Hello! I am your AIMCOS mail agent. Ask me to read, summarise, write or send any email.',
-  hi: 'नमस्ते! मैं आपकी AIMCOS मेल एजेंट हूँ। कोई भी ईमेल पढ़ने, समराइज़ करने, लिखने या भेजने के लिए कहिए।',
-  gu: 'નમસ્તે! હું તમારી AIMCOS મેલ એજન્ટ છું. કોઈ પણ મેલ વાંચવા, સમરી આપવા, લખવા કે મોકલવા માટે કહો.',
-};
+const GREETING = 'Hello! I am your AIMCOS mail agent. Talk to me in English, Hindi or Gujarati — ask me to read, summarise, write or send any email.';
 
-const SUGGESTIONS = {
-  en: ['How many mails came today?', 'Summarise my latest 5 emails', 'Show unread emails', 'Write a thank-you mail'],
-  hi: ['आज कितने मेल आए?', 'मेरे लेटेस्ट 5 मेल का समरी दो', 'अनरीड मेल दिखाओ', 'एक थैंक यू मेल लिखो'],
-  gu: ['આજે કેટલા મેલ આવ્યા?', 'મારા છેલ્લા 5 મેલની સમરી આપો', 'વાંચ્યા વગરના મેલ બતાવો', 'એક થેન્ક યુ મેલ લખો'],
-};
+const SUGGESTIONS = ['How many mails came today?', 'મારા છેલ્લા 5 મેલની સમરી આપો', 'अनरीड मेल दिखाओ', 'Write a thank-you mail'];
 
 function EmailCard({ e }) {
   return (
@@ -111,7 +103,7 @@ function ActionCard({ a, onOpen }) {
 }
 
 function MailAgent() {
-  const { lang, setLang, toast } = useHub();
+  const { toast } = useHub();
   const [folder, setFolder] = useState('inbox');
   const [mails, setMails] = useState([]);
   const [loadingList, setLoadingList] = useState(false);
@@ -145,8 +137,8 @@ function MailAgent() {
   }, [folder]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handler = useCallback(
-    async (text, history) => {
-      if (text === null) return { reply: GREETING[lang] };
+    async (text, history, lang) => {
+      if (text === null) return { reply: GREETING };
       const prior = history.slice(0, -1);
       const sel = selRef.current;
       const d = await apiFetch('/api/mail/agent', {
@@ -168,10 +160,11 @@ function MailAgent() {
       setTurns((t) => [{ id: Date.now(), q: text, reply: d.reply, actions: acts.filter((a) => a.type !== 'draft') }, ...t]);
       return { reply: d.reply };
     },
-    [lang, folder, loadList]
+    [folder, loadList]
   );
 
-  const v = useVoiceLoop({ handler, lang, onError: (m) => toast(m, 'error') });
+  const v = useVoiceLoop({ handler, onError: (m) => toast(m, 'error') });
+  const lang = v.lang;
 
   const openMail = async (m) => {
     setSelected(m);
@@ -251,7 +244,7 @@ function MailAgent() {
       {/* CENTER: agent + conversation */}
       <div className="center-col">
         <div className="stage">
-          <LangPicker lang={lang} setLang={setLang} />
+          <LangChip lang={lang} />
           <Orb status={v.status} size={210} onClick={v.status === 'speaking' ? v.interrupt : undefined} />
           <div className="stage-status">{STATUS_TEXT[v.status]?.[lang] || v.status}</div>
           <div className="stage-sub">
@@ -272,7 +265,7 @@ function MailAgent() {
               <button className="mic-btn live" title="Stop" onClick={v.stop}>■</button>
             )}
           </div>
-          {!speechSupported() && <div className="stage-sub">Voice input needs Chrome or Edge — you can still type below.</div>}
+          {!speechSupported() && <div className="stage-sub">This browser cannot record the microphone — use Chrome or Edge, or type below.</div>}
         </div>
         <div className="card mail-col" style={{ padding: 18 }}>
           <div className="card-title" style={{ marginBottom: 8 }}>
@@ -283,7 +276,7 @@ function MailAgent() {
             <div style={{ flex: 1 }}>
               <div className="section-label">Try saying</div>
               <div className="row">
-                {SUGGESTIONS[lang].map((s) => (
+                {SUGGESTIONS.map((s) => (
                   <button key={s} className="btn btn-soft" onClick={() => ask(s)}>{s}</button>
                 ))}
               </div>

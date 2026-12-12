@@ -71,3 +71,16 @@ export function Composer({ onSend, disabled, placeholder = 'Type a message…' }
     </form>
   );
 }
+
+const LANG_NAME = { en: 'English', hi: 'हिंदी', gu: 'ગુજરાતી' };
+export function LangChip({ lang, dark = true }) {
+  return (
+    <span
+      className="chip"
+      style={dark ? { background: 'rgba(255,255,255,.14)', color: '#fff', fontSize: '1rem', padding: '8px 14px' } : { fontSize: '1rem' }}
+      title="Language is detected automatically from your voice"
+    >
+      🌐 Auto language · {LANG_NAME[lang] || 'English'}
+    </span>
+  );
+}
