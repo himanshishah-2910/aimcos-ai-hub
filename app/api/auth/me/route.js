@@ -13,6 +13,7 @@ export const GET = api(async (req, ctx) => {
       voice: !!(s.eleven_key && s.eleven_key.trim().startsWith('sk_') && s.eleven_voice_id),
       gmail: !!(s.gmail_user && s.gmail_pass),
       search: true,
+      buffer: !!s.buffer_key,
       searchKey: !!(s.serper_key || s.brave_key),
     },
   });

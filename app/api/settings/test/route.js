@@ -2,6 +2,7 @@ import { api, json, body } from '@/lib/server';
 import { chat } from '@/lib/ai';
 import { testGmail } from '@/lib/mail';
 import { elevenSpeak } from '@/lib/eleven';
+import { bufferOverview } from '@/lib/buffer';
 
 export const maxDuration = 60;
 
@@ -16,6 +17,11 @@ export const POST = api(async (req, ctx) => {
     if (what === 'gmail') {
       const r = await testGmail(s);
       return json({ ok: true, message: `Gmail connected ✓ — ${r.messages} mails in inbox, ${r.unseen} unread` });
+    }
+    if (what === 'buffer') {
+      const o = await bufferOverview(s);
+      const names = o.channels.map((c) => `${c.service} (${c.displayName || c.name})${c.isDisconnected ? ' ⚠ disconnected' : ''}`).join(', ');
+      return json({ ok: true, message: `Buffer connected ✓ — ${o.account.email}, ${o.channels.length} channels: ${names}` });
     }
     if (what === 'voice') {
       return json(await checkVoice(s));

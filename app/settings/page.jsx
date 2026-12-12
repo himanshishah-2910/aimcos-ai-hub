@@ -284,6 +284,27 @@ function SettingsPage() {
           </div>
         </div>
 
+        {/* Buffer */}
+        <div className="card">
+          <div className="set-head">
+            <div className="set-icon" style={{ background: 'linear-gradient(135deg,#0f172a,#2563eb)' }}>📣</div>
+            <div>
+              <h2>Buffer — Auto Posting</h2>
+              <p>Posts to every channel connected in your Buffer account (X, LinkedIn, Instagram…).</p>
+            </div>
+          </div>
+          <ol className="steps">
+            <li>Log in to Buffer → open <a href="https://publish.buffer.com/settings/api" target="_blank" rel="noreferrer">publish.buffer.com/settings/api</a></li>
+            <li>Create an API key → copy it</li>
+            <li>Paste below → Save → Test connection. Channels are managed inside Buffer itself.</li>
+          </ol>
+          <Secret name="buffer_key" label="Buffer API key" secrets={secrets} values={values} set={set} placeholder="paste Buffer API key" />
+          <div className="row">
+            <SaveBar />
+            <TestBtn what="buffer" />
+          </div>
+        </div>
+
         {/* Login */}
         <div className="card">
           <div className="set-head">

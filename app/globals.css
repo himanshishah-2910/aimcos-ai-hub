@@ -340,7 +340,7 @@ table.leads tr:hover td { background: #fffbeb; }
 table.leads tr.picked td { background: #fff7ed; }
 .lead-name { font-weight: 800; font-size: 1.05rem; }
 .lead-sub { color: var(--muted); font-size: 0.85rem; margin-top: 3px; }
-.ck { width: 24px; height: 24px; accent-color: var(--c1); cursor: pointer; }
+.ck { flex-shrink: 0; width: 24px; height: 24px; accent-color: var(--c1); cursor: pointer; }
 .big-progress { height: 16px; border-radius: 999px; background: #ffedd5; overflow: hidden; }
 .big-progress > div { height: 100%; background: linear-gradient(90deg, var(--c1), var(--c2)); transition: width 0.4s ease; }
 .toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 20px 0 14px; }
@@ -369,3 +369,15 @@ table.leads tr.picked td { background: #fff7ed; }
   .split { display: block; }
   .main { padding: 0; }
 }
+
+/* ---------- Auto Posting ---------- */
+.theme-social { --c1: #2563eb; --c2: #db2777; --soft: #eef2ff; }
+.social-grid { display: grid; grid-template-columns: 360px 1fr 440px; gap: 22px; align-items: start; }
+@media (max-width: 1400px) { .social-grid { grid-template-columns: 320px 1fr; } .social-grid > :last-child { grid-column: 1 / -1; } }
+@media (max-width: 1000px) { .social-grid { grid-template-columns: 1fr; } }
+.dropzone {
+  border: 3px dashed #c7d2fe; border-radius: 22px; padding: 26px; min-height: 200px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  background: #f8faff; transition: border-color .15s, background .15s;
+}
+.dropzone:hover, .dropzone.drag { border-color: var(--c1); background: #eef2ff; }

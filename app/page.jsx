@@ -34,6 +34,16 @@ const SYSTEMS = [
     tags: ['Like Retell / Vapi', 'Test call'],
   },
   {
+    href: '/social',
+    icon: '📣',
+    title: 'Auto Posting & Marketing',
+    desc: 'Upload one image, let AI write captions, and post to Instagram, LinkedIn and X at once via Buffer.',
+    grad: 'linear-gradient(135deg,#2563eb 0%,#db2777 100%)',
+    tc: '#7c3aed',
+    needs: ['ai', 'buffer'],
+    tags: ['Buffer', 'IG · LinkedIn · X', 'AI captions'],
+  },
+  {
     href: '/leads',
     icon: '🎯',
     title: 'AI Lead Scraper',
@@ -47,14 +57,13 @@ const SYSTEMS = [
 
 const SOON = [
   { icon: '💬', title: 'WhatsApp AI Agent', desc: 'Coming soon' },
-  { icon: '📄', title: 'Document AI', desc: 'Coming soon' },
 ];
 
 function Readiness({ needs }) {
   const { ready } = useHub();
   const missing = needs.filter((n) => !ready[n]);
   if (!missing.length) return <span className="tile-go-chip">● Ready</span>;
-  const names = { ai: 'OpenAI', gmail: 'Gmail', search: 'Search' };
+  const names = { ai: 'OpenAI', gmail: 'Gmail', search: 'Search', buffer: 'Buffer' };
   return <span className="tile-go-chip warn">⚠ Add {missing.map((m) => names[m]).join(' + ')} in Settings</span>;
 }
 
