@@ -1,0 +1,19 @@
+{
+  "name": "aimcos-ai-hub",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "imapflow": "^1.0.190",
+    "mailparser": "^3.7.4",
+    "next": "15.5.4",
+    "nodemailer": "^7.0.6",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "xlsx": "^0.18.5"
+  }
+}
