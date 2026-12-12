@@ -20,11 +20,15 @@ function matches(a, q) {
   if (qd.length >= 3 && digits(a.phone).includes(qd)) return true;
   return (a.name || '').toLowerCase().includes(s) || (a.email || '').toLowerCase().includes(s);
 }
-// Duplicate = same name + number + email as another entry (highlighted only, never removed)
+// Same person = same name + number + email (number compared on last 10 digits, name/email ignore case & spaces)
+const personKey = (a) =>
+  `${String(a.name || '').trim().replace(/\s+/g, ' ').toLowerCase()}|${digits(a.phone).slice(-10)}|${String(a.email || '').trim().toLowerCase()}`;
+
+// Duplicate = same person appears more than once (highlighted only, never removed)
 function dupIds(people) {
   const groups = {};
   for (const a of people) {
-    const k = `${(a.name || '').trim().toLowerCase()}|${digits(a.phone)}|${(a.email || '').trim().toLowerCase()}`;
+    const k = personKey(a);
     (groups[k] = groups[k] || []).push(a.id);
   }
   const out = new Set();
@@ -55,7 +59,8 @@ const PHONE_RE = /phone|mobile|contact|whats\s*app|number|mob\.?|cell|ફોન|
 const EMAIL_RE = /e-?mail|mail\s*id/i;
 
 /* ---------------- sheet import ---------------- */
-function ImportModal({ event, existing = 0, onClose, onDone }) {
+function ImportModal({ event, people = [], onClose, onDone }) {
+  const existing = people.length;
   const { toast } = useHub();
   const [sheet, setSheet] = useState(null); // {headers, rows, fileName}
   const [map, setMap] = useState({ name: -1, phone: -1, email: -1 });
@@ -163,12 +168,33 @@ function ImportModal({ event, existing = 0, onClose, onDone }) {
                 </tbody>
               </table>
             </div>
+            {existing > 0 && onlyMissing && (() => {
+              const have = {};
+              people.forEach((a) => { const k = personKey(a); have[k] = (have[k] || 0) + 1; });
+              let fresh = 0;
+              let common = 0;
+              let blank = 0;
+              sheet.rows.forEach((r) => {
+                const row = { name: map.name >= 0 ? r[map.name] : '', phone: map.phone >= 0 ? r[map.phone] : '', email: map.email >= 0 ? r[map.email] : '' };
+                if (!String(row.name).trim() && !digits(row.phone) && !String(row.email).trim()) return blank++;
+                const k = personKey(row);
+                if (have[k] > 0) { have[k]--; common++; } else fresh++;
+              });
+              return (
+                <div className="import-summary">
+                  <div><b>{sheet.rows.length}</b><span>rows in sheet</span></div>
+                  <div className="new"><b>{fresh}</b><span>new — will be added</span></div>
+                  <div className="old"><b>{common}</b><span>already in event — left out</span></div>
+                  {blank > 0 && <div><b>{blank}</b><span>blank rows</span></div>}
+                </div>
+              );
+            })()}
             {existing > 0 && (
               <label className="rcard" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', cursor: 'pointer', marginBottom: 16, background: onlyMissing ? '#ecfdf5' : '#fff' }}>
                 <input type="checkbox" className="ck" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} style={{ marginTop: 3 }} />
                 <div>
                   <b>Add only people who are not already in this event</b> (recommended when uploading the same or an updated sheet again)
-                  <div className="hint">This event already has {existing} people. Rows with the same name + number + email are not added twice. Untick to add every row as new.</div>
+                  <div className="hint">This event already has {existing} people. People with the same name + number + email (even if written a little differently) are left out. Untick to add every row as new.</div>
                 </div>
               </label>
             )}
@@ -304,7 +330,7 @@ function Registrations({ event, people, reload, setPeople }) {
           </table>
         </div>
       )}
-      {showImport && <ImportModal event={event} existing={people.length} onClose={() => setShowImport(false)} onDone={reload} />}
+      {showImport && <ImportModal event={event} people={people} onClose={() => setShowImport(false)} onDone={reload} />}
     </>
   );
 }
