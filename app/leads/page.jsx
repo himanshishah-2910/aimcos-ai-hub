@@ -197,7 +197,8 @@ function DraftsModal({ leads, keyword, onClose }) {
 
 function LeadScraper() {
   const { toast } = useHub();
-  const [form, setForm] = useState({ keyword: '', location: 'Vadodara', count: 10, provider: '' });
+  const [form, setForm] = useState({ keyword: '', location: 'Vadodara', count: 10, provider: '', smart: true });
+  const [plan, setPlan] = useState(null);
   const [leads, setLeads] = useState([]);
   const [picked, setPicked] = useState(new Set());
   const [phase, setPhase] = useState('idle'); // idle | searching | enriching | done
@@ -233,7 +234,9 @@ function LeadScraper() {
     let list = [];
     let used = '';
     try {
+      setPlan(null);
       const d = await apiFetch('/api/leads/search', { body: form });
+      if (d.smart) setPlan({ intent: d.intent, queries: d.queries, aiCount: d.aiCount });
       list = d.leads;
       used = d.provider;
       setSource(d.provider);
@@ -317,6 +320,7 @@ function LeadScraper() {
     setPicked(new Set());
     setSearchId(null);
     setSource('');
+    setPlan(null);
     setPhase('idle');
     setForm((f) => ({ ...f, keyword: '' }));
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -345,13 +349,32 @@ function LeadScraper() {
             )}
           </div>
         </div>
-        <div className="lead-search">
-          <div className="field" style={{ margin: 0 }}>
-            <label>Keyword / business type / company name</label>
-            <input className="input" style={{ fontSize: '1.15rem', padding: 16 }} value={form.keyword} onChange={(e) => upd('keyword', e.target.value)} placeholder="e.g. CNC machine manufacturers" onKeyDown={(e) => e.key === 'Enter' && !busy && run()} />
+        <div className="tabs" style={{ maxWidth: 640, marginBottom: 16 }}>
+          <button className={form.smart ? 'on' : ''} onClick={() => upd('smart', true)}>🤖 Smart AI Search (type like ChatGPT)</button>
+          <button className={!form.smart ? 'on' : ''} onClick={() => upd('smart', false)}>🔎 Keyword Search</button>
+        </div>
+        {form.smart && (
+          <div className="field">
+            <label>Ask in your own words — AI lists the companies it knows, then Google search confirms them and finds more</label>
+            <textarea
+              className="textarea"
+              style={{ fontSize: '1.2rem', minHeight: 90 }}
+              value={form.keyword}
+              onChange={(e) => upd('keyword', e.target.value)}
+              placeholder="e.g. List of companies listed on the stock market in Vadodara  ·  Pharma companies in Gujarat that export to Africa  ·  વડોદરાની કેમિકલ કંપનીઓ"
+              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !busy && (e.preventDefault(), run())}
+            />
           </div>
+        )}
+        <div className="lead-search" style={form.smart ? { gridTemplateColumns: '1.3fr 1fr 1.3fr auto' } : {}}>
+          {!form.smart && (
+            <div className="field" style={{ margin: 0 }}>
+              <label>Keyword / business type / company name</label>
+              <input className="input" style={{ fontSize: '1.15rem', padding: 16 }} value={form.keyword} onChange={(e) => upd('keyword', e.target.value)} placeholder="e.g. CNC machine manufacturers" onKeyDown={(e) => e.key === 'Enter' && !busy && run()} />
+            </div>
+          )}
           <div className="field" style={{ margin: 0 }}>
-            <label>Location</label>
+            <label>Location{form.smart ? ' (optional)' : ''}</label>
             <input className="input" style={{ fontSize: '1.15rem', padding: 16 }} value={form.location} onChange={(e) => upd('location', e.target.value)} placeholder="City / area" />
           </div>
           <div className="field" style={{ margin: 0 }}>
@@ -371,7 +394,7 @@ function LeadScraper() {
         {busy && (
           <div style={{ marginTop: 20 }}>
             <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8, fontWeight: 700 }}>
-              <span>{phase === 'searching' ? '🔎 Searching the internet…' : `🌐 Visiting websites to find emails & phones… ${leads.filter((l) => l.emails?.length).length} emails found`}</span>
+              <span>{phase === 'searching' ? (form.smart ? '🤖 AI is listing companies, then verifying each on Google…' : '🔎 Searching the internet…') : `🌐 Visiting websites to find emails & phones… ${leads.filter((l) => l.emails?.length).length} emails found`}</span>
               <span>{phase === 'enriching' ? `${progress}%` : ''}</span>
             </div>
             <div className="big-progress"><div style={{ width: phase === 'searching' ? '12%' : `${progress}%` }} /></div>
@@ -381,6 +404,16 @@ function LeadScraper() {
 
       {leads.length > 0 && (
         <>
+          {plan && (
+            <div className="rcard" style={{ marginTop: 20, background: '#f5f3ff', borderColor: '#ddd6fe' }}>
+              <div className="rcard-head">🤖 AI understood: <span style={{ fontWeight: 700 }}>{plan.intent}</span></div>
+              <div className="hint" style={{ fontSize: '0.95rem' }}>
+                {plan.aiCount} companies from AI knowledge (checked on Google) · more found with:{' '}
+                {(plan.queries || []).slice(0, 2).map((q) => <span key={q} className="chip" style={{ marginRight: 6 }}>{q}</span>)}
+              </div>
+              <div className="hint" style={{ marginTop: 6 }}>AI-listed companies can be outdated — the 🤖 AI tag shows which ones came from AI knowledge.</div>
+            </div>
+          )}
           <div className="toolbar">
             <div className="row">
               <span className="chip" style={{ fontSize: '1.05rem', padding: '9px 16px' }}>{leads.length} leads</span>
@@ -418,6 +451,7 @@ function LeadScraper() {
                       <div className="lead-name">{l.name}</div>
                       {l.website && <a className="lead-sub" href={l.website} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ color: 'var(--c1)', fontWeight: 700 }}>{l.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 40)} ↗</a>}
                       <div className="row" style={{ gap: 6, marginTop: 6 }}>
+                        {l.ai && <span className="chip" style={{ background: '#ede9fe', color: '#6d28d9' }}>🤖 AI</span>}
                         {l.rating && <span className="chip chip-warn">{l.rating}</span>}
                         {l.socials?.linkedin && <a className="chip" href={l.socials.linkedin} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>in</a>}
                         {l.socials?.instagram && <a className="chip" href={l.socials.instagram} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>IG</a>}
