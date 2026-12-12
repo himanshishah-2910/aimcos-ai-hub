@@ -20,6 +20,19 @@ function matches(a, q) {
   if (qd.length >= 3 && digits(a.phone).includes(qd)) return true;
   return (a.name || '').toLowerCase().includes(s) || (a.email || '').toLowerCase().includes(s);
 }
+// Duplicate = same name + number + email as another entry (highlighted only, never removed)
+function dupIds(people) {
+  const groups = {};
+  for (const a of people) {
+    const k = `${(a.name || '').trim().toLowerCase()}|${digits(a.phone)}|${(a.email || '').trim().toLowerCase()}`;
+    (groups[k] = groups[k] || []).push(a.id);
+  }
+  const out = new Set();
+  Object.values(groups).forEach((ids) => ids.length > 1 && ids.forEach((id) => out.add(id)));
+  return out;
+}
+const DupChip = () => <span className="chip chip-bad" style={{ fontWeight: 800 }}>⚠ DUPLICATE</span>;
+
 function fill(t, a, ev) {
   return String(t || '')
     .replace(/\{\{\s*name\s*\}\}/gi, (a?.name || '').split(' ')[0] || 'there')
@@ -42,11 +55,12 @@ const PHONE_RE = /phone|mobile|contact|whats\s*app|number|mob\.?|cell|ફોન|
 const EMAIL_RE = /e-?mail|mail\s*id/i;
 
 /* ---------------- sheet import ---------------- */
-function ImportModal({ event, onClose, onDone }) {
+function ImportModal({ event, existing = 0, onClose, onDone }) {
   const { toast } = useHub();
   const [sheet, setSheet] = useState(null); // {headers, rows, fileName}
   const [map, setMap] = useState({ name: -1, phone: -1, email: -1 });
   const [busy, setBusy] = useState(false);
+  const [onlyMissing, setOnlyMissing] = useState(existing > 0);
   const fileRef = useRef(null);
 
   const read = async (file) => {
@@ -88,8 +102,11 @@ function ImportModal({ event, onClose, onDone }) {
           extra,
         };
       });
-      const d = await apiFetch('/api/events', { body: { op: 'import', eventId: event.id, rows } });
-      toast(`${d.added} people added${d.skipped ? ` · ${d.skipped} skipped (duplicates or empty rows)` : ''} ✓`, 'ok');
+      const d = await apiFetch('/api/events', { body: { op: 'import', eventId: event.id, rows, mode: onlyMissing ? 'missing' : 'all' } });
+      const parts = [`${d.added} people added`];
+      if (d.already) parts.push(`${d.already} were already in the event`);
+      if (d.empty) parts.push(`${d.empty} blank rows ignored`);
+      toast(parts.join(' · ') + ' ✓', 'ok');
       onDone();
       onClose();
     } catch (e) {
@@ -146,10 +163,19 @@ function ImportModal({ event, onClose, onDone }) {
                 </tbody>
               </table>
             </div>
+            {existing > 0 && (
+              <label className="rcard" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', cursor: 'pointer', marginBottom: 16, background: onlyMissing ? '#ecfdf5' : '#fff' }}>
+                <input type="checkbox" className="ck" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} style={{ marginTop: 3 }} />
+                <div>
+                  <b>Add only people who are not already in this event</b> (recommended when uploading the same or an updated sheet again)
+                  <div className="hint">This event already has {existing} people. Rows with the same name + number + email are not added twice. Untick to add every row as new.</div>
+                </div>
+              </label>
+            )}
             <div className="row">
               <button className="btn btn-ghost" onClick={() => setSheet(null)} disabled={busy}>Choose another file</button>
               <button className="btn btn-primary btn-lg grow" onClick={doImport} disabled={busy}>
-                {busy ? <span className="spinner" /> : '✓'} Import {sheet.rows.length} people
+                {busy ? <span className="spinner" /> : '✓'} {onlyMissing && existing > 0 ? `Check ${sheet.rows.length} rows & add missing` : `Import ${sheet.rows.length} people`}
               </button>
             </div>
           </>
@@ -168,7 +194,7 @@ function AddPersonForm({ event, onDone, markPresent = false, compact = false }) 
     setBusy(true);
     try {
       const r = await apiFetch('/api/events', { body: { op: 'import', eventId: event.id, rows: [p], source: 'spot' } });
-      if (!r.added) toast('This person is already registered (same phone or email)', 'error');
+      if (!r.added) toast('Could not add — enter a name or number', 'error');
       else {
         toast(`${p.name || p.phone} added${markPresent ? ' and marked present' : ''} ✓`, 'ok');
         setP({ name: '', phone: '', email: '' });
@@ -202,9 +228,11 @@ function AddPersonForm({ event, onDone, markPresent = false, compact = false }) 
 function Registrations({ event, people, reload, setPeople }) {
   const { toast } = useHub();
   const [q, setQ] = useState('');
+  const [onlyDup, setOnlyDup] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
-  const shown = people.filter((a) => matches(a, q));
+  const dups = useMemo(() => dupIds(people), [people]);
+  const shown = people.filter((a) => matches(a, q) && (!onlyDup || dups.has(a.id)));
 
   const exportExcel = async () => {
     const XLSX = await import('xlsx');
@@ -214,6 +242,7 @@ function Registrations({ event, people, reload, setPeople }) {
       Phone: a.phone,
       Email: a.email,
       Attended: a.attended ? 'Yes' : 'No',
+      Duplicate: dups.has(a.id) ? 'Yes' : '',
       'Attended at': a.attended_at ? fullDate(a.attended_at) : '',
       ...Object.fromEntries(Object.entries(a.mails || {}).map(([k, v]) => [`Mail: ${k}`, fullDate(v)])),
       ...a.extra,
@@ -233,7 +262,15 @@ function Registrations({ event, people, reload, setPeople }) {
   return (
     <>
       <div className="toolbar" style={{ marginTop: 0 }}>
-        <input className="input" style={{ maxWidth: 460, fontSize: '1.1rem' }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Search name, number or email" />
+        <div className="row">
+          <input className="input" style={{ width: 420, fontSize: '1.1rem' }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Search name, number or email" />
+          <span className="chip" style={{ fontSize: '1rem', padding: '9px 14px' }}>{people.length} entries</span>
+          {dups.size > 0 && (
+            <button className={`btn btn-sm ${onlyDup ? 'btn-red' : 'btn-ghost'}`} style={!onlyDup ? { borderColor: '#fca5a5', color: '#b91c1c' } : {}} onClick={() => setOnlyDup((v) => !v)}>
+              ⚠ {dups.size} duplicates {onlyDup ? '— show all' : '— show'}
+            </button>
+          )}
+        </div>
         <div className="row">
           <button className="btn btn-primary btn-lg" onClick={() => setShowImport(true)}>📤 Upload Sheet</button>
           <button className="btn btn-soft btn-lg" onClick={() => setShowAdd((v) => !v)}>➕ Add Person</button>
@@ -254,9 +291,9 @@ function Registrations({ event, people, reload, setPeople }) {
             <thead><tr><th>#</th><th>Name</th><th>Phone</th><th>Email</th><th>Status</th><th></th></tr></thead>
             <tbody>
               {shown.map((a, i) => (
-                <tr key={a.id}>
+                <tr key={a.id} className={dups.has(a.id) ? 'dup-row' : ''}>
                   <td className="hint">{i + 1}</td>
-                  <td><div className="lead-name" style={{ fontSize: '1.15rem' }}>{a.name || '—'}</div>{a.source === 'spot' && <span className="chip">walk-in</span>}</td>
+                  <td><div className="lead-name" style={{ fontSize: '1.15rem' }}>{a.name || '—'}</div>{a.source === 'spot' && <span className="chip">walk-in</span>} {dups.has(a.id) && <DupChip />}</td>
                   <td style={{ fontWeight: 700, fontSize: '1.05rem' }}>{fmtPhone(a.phone) || '—'}</td>
                   <td>{a.email || <span className="hint">—</span>}</td>
                   <td>{a.attended ? <span className="chip chip-ok">✓ Present</span> : <span className="chip" style={{ background: '#f3f4f6', color: '#6b7280' }}>Not yet</span>}</td>
@@ -267,7 +304,7 @@ function Registrations({ event, people, reload, setPeople }) {
           </table>
         </div>
       )}
-      {showImport && <ImportModal event={event} onClose={() => setShowImport(false)} onDone={reload} />}
+      {showImport && <ImportModal event={event} existing={people.length} onClose={() => setShowImport(false)} onDone={reload} />}
     </>
   );
 }
@@ -280,6 +317,7 @@ function Attendance({ event, people, setPeople, reload }) {
   const [walkin, setWalkin] = useState(false);
   const inputRef = useRef(null);
   const present = people.filter((a) => a.attended).length;
+  const dups = useMemo(() => dupIds(people), [people]);
 
   let shown = people.filter((a) => matches(a, q));
   if (filter === 'present') shown = shown.filter((a) => a.attended);
@@ -356,8 +394,9 @@ function Attendance({ event, people, setPeople, reload }) {
       )}
       <div className="att-list">
         {shown.map((a) => (
-          <div key={a.id} className={`att-card ${a.attended ? 'on' : ''}`} onClick={() => toggle(a)}>
+          <div key={a.id} className={`att-card ${a.attended ? 'on' : ''} ${dups.has(a.id) ? 'dup' : ''}`} onClick={() => toggle(a)}>
             <div style={{ minWidth: 0, flex: 1 }}>
+              {dups.has(a.id) && <DupChip />}
               <div className="att-name">{a.name || '(no name)'}</div>
               <div className="att-phone">{fmtPhone(a.phone) || a.email || ''}</div>
               <div className="hint" style={{ minHeight: 18 }}>

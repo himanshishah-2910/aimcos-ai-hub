@@ -13,14 +13,17 @@ export const POST = api(async (req, ctx) => {
       return json({ items: (await rpc('ah_att_list', { t, ev: b.eventId })) || [] });
     case 'import': {
       const rows = Array.isArray(b.rows) ? b.rows.slice(0, 5000) : [];
+      const mode = b.mode === 'missing' ? 'missing' : 'all';
       let added = 0;
-      let skipped = 0;
+      let empty = 0;
+      let already = 0;
       for (let i = 0; i < rows.length; i += 500) {
-        const r = await rpc('ah_att_import', { t, ev: b.eventId, rows: rows.slice(i, i + 500), src: b.source || 'sheet' });
+        const r = await rpc('ah_att_import', { t, ev: b.eventId, rows: rows.slice(i, i + 500), src: b.source || 'sheet', mode });
         added += r.added;
-        skipped += r.skipped;
+        empty += r.empty || 0;
+        already += r.already || 0;
       }
-      return json({ added, skipped });
+      return json({ added, empty, already, skipped: empty });
     }
     case 'mark':
       return json({ updated: await rpc('ah_att_mark', { t, ids: b.ids || [], val: !!b.val }) });

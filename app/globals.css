@@ -423,3 +423,7 @@ table.leads tr.picked td { background: #fff7ed; }
 @media (max-width: 900px) { .mail-split { grid-template-columns: 1fr; } }
 
 .tabs button { white-space: nowrap; }
+table.leads tr.dup-row td { background: #fef2f2 !important; }
+table.leads tr.dup-row td:first-child { box-shadow: inset 5px 0 0 #dc2626; }
+.att-card.dup { border-color: #f87171; }
+.att-card.dup.on { border-color: #10b981; }
