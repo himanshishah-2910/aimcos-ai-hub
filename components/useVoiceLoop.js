@@ -109,12 +109,13 @@ export function useVoiceLoop({ handler, silenceMs = 750, noSpeechMs = 10000, onE
         return;
       }
       const reply = res?.reply || '';
-      if (reply) push({ role: 'assistant', content: reply });
+      if (reply) push({ role: 'assistant', content: reply, meta: res?.meta });
       replyRef.current?.(res);
-      if (reply) {
+      const toSay = res?.speak ?? reply;
+      if (toSay && !res?.silent) {
         setStatus('speaking');
         try {
-          await speak(reply);
+          await speak(toSay);
         } catch (e) {
           errRef.current?.(e.message);
         }

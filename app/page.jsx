@@ -44,6 +44,16 @@ const SYSTEMS = [
     tags: ['Buffer', 'IG · LinkedIn · X', 'AI captions'],
   },
   {
+    href: '/notebooks',
+    icon: '🧠',
+    title: 'AI Notebooks',
+    desc: 'Upload Excel, PDF, Word or photos — chat with them, or turn them into dashboards, reports, mind maps and slides.',
+    grad: 'linear-gradient(135deg,#4f46e5 0%,#0ea5e9 100%)',
+    tc: '#4f46e5',
+    needs: ['ai'],
+    tags: ['Like NotebookLM', 'Dashboards', 'Mind map', 'PPT'],
+  },
+  {
     href: '/events',
     icon: '🎟️',
     title: 'Event Management',
