@@ -54,6 +54,16 @@ const SYSTEMS = [
     tags: ['Like NotebookLM', 'Dashboards', 'Mind map', 'PPT'],
   },
   {
+    href: '/screen',
+    icon: '🖥️',
+    title: 'AI Screen Helper',
+    desc: 'Share your screen and talk — AI sees the problem and guides you step by step, in any app or tab.',
+    grad: 'linear-gradient(135deg,#0f172a 0%,#6366f1 100%)',
+    tc: '#4338ca',
+    needs: ['ai'],
+    tags: ['Screen share', 'Voice', 'Floating helper'],
+  },
+  {
     href: '/events',
     icon: '🎟️',
     title: 'Event Management',
