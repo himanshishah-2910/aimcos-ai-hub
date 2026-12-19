@@ -2,7 +2,7 @@ import { api, rpc, json, body } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
 
-const KINDS = ['role', 'interview', 'agent', 'lead_search', 'mail_log', 'call', 'mail_template', 'social_post', 'event', 'notebook', 'nb_output'];
+const KINDS = ['role', 'interview', 'agent', 'lead_search', 'mail_log', 'call', 'mail_template', 'social_post', 'event', 'notebook', 'nb_output', 'screen_session', 'meeting'];
 
 export const GET = api(async (req, ctx) => {
   const kind = new URL(req.url).searchParams.get('kind');

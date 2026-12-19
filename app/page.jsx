@@ -54,6 +54,16 @@ const SYSTEMS = [
     tags: ['Like NotebookLM', 'Dashboards', 'Mind map', 'PPT'],
   },
   {
+    href: '/mom',
+    icon: '🎙️',
+    title: 'AI Minutes of Meeting',
+    desc: 'Record a meeting on your phone — AI writes the MoM: summary, needs, concerns, who said what, action items. Mail it in one tap.',
+    grad: 'linear-gradient(135deg,#be123c 0%,#7c3aed 100%)',
+    tc: '#be123c',
+    needs: ['ai'],
+    tags: ['Record', 'MoM', 'Word · PDF · Mail'],
+  },
+  {
     href: '/screen',
     icon: '🖥️',
     title: 'AI Screen Helper',
