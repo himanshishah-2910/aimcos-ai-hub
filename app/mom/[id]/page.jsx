@@ -2,12 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Shell, { apiFetch, useHub } from '@/components/Shell';
-import { blobToBase64, durationText, fileBase, meetingDate, momDocxBlob, momHtml, momText, printPdf, sections } from '@/components/mom/momExport';
-import { current, downloadAudio, flush, queueInfo, saveBlob, subscribe } from '@/lib/momrec';
+import { blobToBase64, durationText, fileBase, meetingDate, momDocxBlob, momHtml, momText, phaseLabel, printPdf, sections } from '@/components/mom/momExport';
+import { current, flush, queueInfo, saveBlob, subscribe } from '@/lib/momrec';
 
 const LANGS = { en: 'English', hi: 'हिंदी', gu: 'ગુજરાતી' };
 const GRID_COLORS = { Needs: '#ecfdf5', Interests: '#eff6ff', Concerns: '#fef2f2', Expectations: '#fffbeb', Client: '#fff7ed' };
-const ICONS = { summary: '📝', purpose: '🎯', participants: '👥', analysis: '🔎', sides: '🗣', direction: '🧭', discussion: '💬', decisions: '✔️', actions: '✅', open: '❓', next: '📅' };
+const ICONS = { story: '📖', summary: '📝', purpose: '🎯', participants: '👥', analysis: '🔎', sides: '🗣', direction: '🧭', discussion: '💬', decisions: '✔️', actions: '✅', open: '❓', next: '📅' };
 
 function EditModal({ m, onClose, onSave }) {
   const [f, setF] = useState({ title: m.title || '', client: m.client || '', context: m.context || '', date: (m.date || new Date().toISOString()).slice(0, 16) });
@@ -88,6 +88,7 @@ function MeetingPage() {
 
   // finish: upload what is left on this device, then write the MoM
   const finish = useCallback(async () => {
+    started.current = true;
     const r = recRef.current;
     if (r.data.status !== 'processing') await save({ ...r.data, status: 'processing' });
     setPhase('upload');
@@ -98,7 +99,7 @@ function MeetingPage() {
       return;
     }
     const c = await loadStored();
-    const est = (c.a || 0) * 20000;
+    const est = (c.t || 0) * 30000;
     if (est > (recRef.current.data.duration_ms || 0) + 20000) await save({ ...recRef.current.data, duration_ms: est });
     setPhase('');
     await generate();
@@ -142,7 +143,8 @@ function MeetingPage() {
         text = d.text;
       } else {
         const d = await apiFetch(`/api/mom/parts?meeting=${id}&kind=t`);
-        text = d.items.filter((x) => x.data.trim()).map((x) => `[${String(Math.floor(x.idx / 60)).padStart(2, '0')}:${String(x.idx % 60).padStart(2, '0')}:00] ${x.data.trim()}`).join('\n\n');
+        const ts = (i) => { const sec = i * 30; return `${String(Math.floor(sec / 3600)).padStart(2, '0')}:${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; };
+        text = d.items.filter((x) => x.data.trim()).map((x) => `[${ts(x.idx)}] ${x.data.trim()}`).join('\n');
       }
       if (!text.trim()) throw new Error('No transcript saved yet');
       saveBlob(new Blob([`${m.title}\n${meetingDate(m)}${m.client ? ` · With: ${m.client}` : ''}\n\n${text}`], { type: 'text/plain;charset=utf-8' }), `${fileBase(m)} - ${kind === 'c' ? 'transcript (AI cleaned)' : 'transcript'}.txt`);
@@ -225,7 +227,7 @@ function MeetingPage() {
           <div>
             {interrupted ? <b>The recording stopped unexpectedly (tab closed, phone or internet). Everything saved up to that point is safe.</b> : m.status === 'error' ? <b>{m.error || 'The MoM could not be written.'}</b> : <b>The MoM is not written yet.</b>}
             <div className="hint" style={{ marginTop: 4 }}>
-              Saved: {stored ? `${Math.round((stored.a * 20) / 60)} min of audio · ${stored.t} min transcribed` : '…'}
+              Saved: {stored ? `${Math.round((stored.t * 30) / 60)} min transcribed` : '…'}
               {q.pending > 0 && ` · ${q.pending} piece(s) still on this device`}
             </div>
           </div>
@@ -261,6 +263,13 @@ function MeetingPage() {
                     ))}
                   </div>
                 )}
+                {s.story && (
+                  <div className="mom-story">
+                    {s.story.map((x, i) => (
+                      <div key={i}><b>{phaseLabel(x)}</b> — {x.text}</div>
+                    ))}
+                  </div>
+                )}
                 {s.topics && s.topics.map((t, i) => (
                   <div key={i} className="mom-topic"><b>{t.topic}</b><ul>{(t.points || []).map((x, j) => <li key={j}>{x}</li>)}</ul></div>
                 ))}
@@ -289,12 +298,12 @@ function MeetingPage() {
           <div className="mom-side">
             <div className="card">
               <h3 style={{ marginTop: 0 }}>⬇ Downloads</h3>
+              <p className="hint" style={{ marginTop: -4 }}>🔒 Audio is not saved — only the transcript.</p>
               <div className="mom-dl">
                 <button className="btn btn-soft" onClick={dlWord} disabled={!!busy}>{busy === 'word' ? <span className="spinner dark" /> : '📄'} MoM (Word)</button>
                 <button className="btn btn-soft" onClick={() => { try { printPdf(m, us); } catch (e) { toast(e.message, 'error'); } }}>🖨 MoM (PDF)</button>
-                <button className="btn btn-soft" onClick={async () => { setBusy('audio'); try { await downloadAudio(id, fileBase(m), m.duration_ms); } catch (e) { toast(e.message, 'error'); } setBusy(''); }} disabled={!!busy}>{busy === 'audio' ? <span className="spinner dark" /> : '🎧'} Audio</button>
                 <button className="btn btn-soft" onClick={() => dlTranscript('t')} disabled={!!busy}>{busy === 't' ? <span className="spinner dark" /> : '📃'} Transcript</button>
-                <button className="btn btn-soft" style={{ gridColumn: '1 / -1' }} onClick={() => dlTranscript('c')} disabled={!!busy}>{busy === 'c' ? <span className="spinner dark" /> : '✨'} AI-cleaned transcript</button>
+                <button className="btn btn-soft" onClick={() => dlTranscript('c')} disabled={!!busy}>{busy === 'c' ? <span className="spinner dark" /> : '✨'} AI-cleaned transcript</button>
               </div>
             </div>
 

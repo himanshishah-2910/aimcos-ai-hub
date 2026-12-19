@@ -27,6 +27,7 @@ Return JSON exactly like:
  "analysis": {"needs": ["..."], "interests": ["..."], "concerns": ["..."], "expectations": ["..."]},
  "client_points": ["what the client said / asked / wanted"],
  "our_points": ["what ${us} said / offered / committed"],
+ "storyline": [{"phase": "short name, e.g. Opening / Demo / Concerns / Pricing / Close", "from_min": 0, "to_min": 8, "text": "1-2 sentences: what happened in this part and how the mood moved"}],
  "direction": "2-3 sentences: which direction the conversation went, how the client's expectations compare with what we offered, and the overall outcome",
  "decisions": ["..."],
  "action_items": [{"task": "...", "owner": "Client | ${us} | name", "due": "date or empty"}],
@@ -35,6 +36,7 @@ Return JSON exactly like:
  "sentiment": "Positive | Neutral | Negative",
  "sentiment_reason": "one line"
 }
+The storyline tells the meeting as a short story in time order (3-7 phases), using the [mm:ss] time marks for from_min / to_min.
 Use empty arrays when something was not discussed.`;
   const user = `Meeting details:
 Title: ${info.title || '-'}
@@ -42,8 +44,8 @@ With: ${info.client || '-'}
 Context / what it is about: ${info.context || '-'}
 Date: ${info.date || '-'}
 ${instructions ? `Extra instructions from the user (follow them): ${instructions}\n` : ''}
-Transcript (timestamps are minutes into the meeting):
+Transcript ([mm:ss] = time into the meeting):
 ${text}`;
   const mom = await chatJSON(s, system, user, { temperature: 0.3, max_tokens: 4000 });
-  return json({ mom, minutes: segs.length, generated_at: new Date().toISOString() });
+  return json({ mom, minutes: Math.round((segs.length * 30) / 60), generated_at: new Date().toISOString() });
 });

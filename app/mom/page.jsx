@@ -89,8 +89,8 @@ function Recorder({ onStopped, onStarted }) {
 
   const heartbeat = useCallback(async (st) => {
     const r = st.record;
-    if (!r || st.aIdx % 3 !== 0) return;
-    r.data = { ...r.data, duration_ms: elapsedMs(st), parts: st.aIdx, heartbeat: new Date().toISOString() };
+    if (!r || st.sIdx % 2 !== 0) return;
+    r.data = { ...r.data, duration_ms: elapsedMs(st), parts: st.sIdx, heartbeat: new Date().toISOString() };
     apiFetch('/api/records', { body: { kind: 'meeting', id: r.id, data: r.data } }).catch(() => {});
   }, []);
 
@@ -134,7 +134,8 @@ function Recorder({ onStopped, onStarted }) {
 
   if (rec) {
     const ms = elapsedMs(rec);
-    const saved = Math.max(0, rec.aIdx - q.pendingAudio);
+    const done = Math.max(0, rec.sIdx - 1 - q.pending);
+    const mins = (n) => (n * 30 >= 60 ? `${Math.floor((n * 30) / 60)} min${(n * 30) % 60 ? ' 30 s' : ''}` : `${n * 30} s`);
     return (
       <div className="card mom-rec-card">
         <div className="mom-rec-title">{rec.record?.data?.title || 'Meeting'}</div>
@@ -142,11 +143,13 @@ function Recorder({ onStopped, onStarted }) {
         <div className="mom-time">{clock(ms)}</div>
         <Wave rec={rec} />
         <div className="mom-health">
-          <div><span>☁️ Saved to cloud</span><b className={q.pendingAudio > 1 ? 'warn' : ''}>{saved} of {rec.aIdx} parts {q.pendingAudio > 1 ? '…' : '✓'}</b></div>
-          <div><span>📱 Backup on this device</span><b>{q.pending ? `${q.pending} waiting` : 'Up to date ✓'}</b></div>
+          <div><span>📝 Transcribed</span><b className={q.pending > 1 ? 'warn' : ''}>{mins(done)} {q.pending > 1 ? '…' : '✓'}</b></div>
+          <div><span>📱 Waiting on this phone</span><b className={q.pending > 1 ? 'warn' : ''}>{q.pending ? mins(q.pending) : 'Nothing ✓'}</b></div>
+          <div><span>🔒 Audio saved</span><b>No — deleted after transcribe</b></div>
           <div><span>🌐 Internet</span><b className={q.online ? '' : 'bad'}>{q.online ? 'Online' : 'Offline — still recording'}</b></div>
         </div>
-        {q.error && <div className="mom-note">{q.error}</div>}
+        {q.error && <div className="mom-note">{q.error}{/enabled|Limits/.test(q.error) ? ' — nothing is lost: the minutes wait on this phone.' : ''}</div>}
+        {q.lastText && <div className="mom-heard">Last heard: “…{q.lastText.slice(-140)}”</div>}
         <div className="mom-rec-actions">
           {rec.state === 'paused' ? (
             <button className="btn btn-soft btn-lg" onClick={resumeRecording}>▶ Resume</button>

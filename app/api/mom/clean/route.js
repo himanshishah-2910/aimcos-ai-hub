@@ -13,9 +13,9 @@ export const POST = api(async (req, ctx) => {
   if (!segs.length) throw httpError('No transcript yet', 400);
   const us = s.company_name || 'AIMCOS';
   const batches = [];
-  for (let i = 0; i < segs.length; i += 6) batches.push(segs.slice(i, i + 6));
+  for (let i = 0; i < segs.length; i += 12) batches.push(segs.slice(i, i + 12));
   const sys = `Clean up a raw meeting transcript chunk. Keep the original language(s) and meaning; fix obvious recognition errors, remove filler and repeated words, add punctuation.
-Split into turns and label each turn "Client:" or "${us}:" when it is clear from the content, otherwise "Speaker:". Keep the [mm:ss] time marks at the start of each minute.
+Split into turns and label each turn "Client:" or "${us}:" when it is clear from the content, otherwise "Speaker:". Keep the [mm:ss] time marks at the start of each part.
 Meeting context: ${info.context || '-'}; with: ${info.client || '-'}. Output plain text only.`;
   const out = await Promise.all(
     batches.map((b) =>

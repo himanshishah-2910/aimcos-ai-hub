@@ -680,3 +680,8 @@ table.leads tr.dup-row td:first-child { box-shadow: inset 5px 0 0 #dc2626; }
   .mom-rec-actions .btn { min-width: 0; padding-left: 10px; padding-right: 10px; white-space: nowrap; font-size: 1rem; }
   .mom-rec-btn { width: 120px; height: 120px; margin-top: 18px; }
 }
+.mom-story { border-left: 3px solid #c4b5fd; margin-left: 6px; padding-left: 16px; }
+.mom-story div { position: relative; margin: 10px 0; font-size: 1.03rem; line-height: 1.5; }
+.mom-story div::before { content: ''; position: absolute; left: -24px; top: 6px; width: 13px; height: 13px; border-radius: 50%; background: #7c3aed; box-shadow: 0 0 0 3px #ede9fe; }
+.mom-story b { color: #7c3aed; }
+.mom-heard { background: #f8fafc; border-radius: 12px; padding: 10px 12px; font-size: .92rem; color: #64748b; font-style: italic; }

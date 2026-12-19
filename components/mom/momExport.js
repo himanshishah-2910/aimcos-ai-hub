@@ -24,6 +24,7 @@ export function sections(mom, us = 'AIMCOS') {
   const a = mom.analysis || {};
   return [
     { key: 'summary', title: 'Summary', text: mom.summary },
+    { key: 'story', title: 'Storyline — how the meeting went', story: (mom.storyline || []).filter((x) => x?.text) },
     { key: 'purpose', title: 'Purpose', text: mom.purpose },
     { key: 'participants', title: 'Participants', list: arr(mom.participants) },
     { key: 'analysis', title: 'Analysis', grid: [['Needs', arr(a.needs)], ['Interests', arr(a.interests)], ['Concerns', arr(a.concerns)], ['Expectations', arr(a.expectations)]] },
@@ -34,7 +35,13 @@ export function sections(mom, us = 'AIMCOS') {
     { key: 'actions', title: 'Action items', actions: (mom.action_items || []).filter((x) => x?.task) },
     { key: 'open', title: 'Open questions', list: arr(mom.open_questions) },
     { key: 'next', title: 'Next meeting', text: mom.next_meeting },
-  ].filter((s) => s.text || s.list?.length || s.topics?.length || s.actions?.length || s.grid?.some(([, l]) => l.length));
+  ].filter((s) => s.text || s.list?.length || s.topics?.length || s.actions?.length || s.story?.length || s.grid?.some(([, l]) => l.length));
+}
+
+export function phaseLabel(x) {
+  const a = Number.isFinite(+x.from_min) && x.from_min !== '' ? +x.from_min : null;
+  const b = Number.isFinite(+x.to_min) && x.to_min !== '' ? +x.to_min : null;
+  return `${x.phase || 'Part'}${a !== null && b !== null ? ` (${a}–${b} min)` : ''}`;
 }
 
 export function momHtml(m, us = 'AIMCOS', { intro = '' } = {}) {
@@ -51,6 +58,7 @@ export function momHtml(m, us = 'AIMCOS', { intro = '' } = {}) {
         .filter(([, l]) => l.length)
         .map(([h, l]) => `<td style="vertical-align:top;padding:8px 10px;border:1px solid #e5e7eb;width:${Math.floor(100 / s.grid.length)}%"><b>${esc(h)}</b>${ul(l)}</td>`)
         .join('')}</tr></table>`;
+    if (s.story) body += `<div style="border-left:3px solid #c4b5fd;padding-left:14px">${s.story.map((x) => `<p style="margin:6px 0"><b style="color:#7c3aed">${esc(phaseLabel(x))}</b> — ${esc(x.text)}</p>`).join('')}</div>`;
     if (s.topics) body += s.topics.map((t) => `<p style="margin:10px 0 2px"><b>${esc(t.topic)}</b></p>${ul(arr(t.points))}`).join('');
     if (s.actions)
       body += `<table style="width:100%;border-collapse:collapse"><tr style="background:#f5f3ff"><th style="text-align:left;padding:6px 8px;border:1px solid #e5e7eb">Task</th><th style="text-align:left;padding:6px 8px;border:1px solid #e5e7eb">Owner</th><th style="text-align:left;padding:6px 8px;border:1px solid #e5e7eb">Due</th></tr>${s.actions
@@ -73,6 +81,7 @@ export function momText(m, us = 'AIMCOS') {
     if (s.text) out.push(s.text);
     if (s.list) s.list.forEach((x) => out.push(`- ${x}`));
     if (s.grid) s.grid.filter(([, l]) => l.length).forEach(([h, l]) => { out.push(`${h}:`); l.forEach((x) => out.push(`  - ${x}`)); });
+    if (s.story) s.story.forEach((x) => out.push(`- ${phaseLabel(x)}: ${x.text}`));
     if (s.topics) s.topics.forEach((t) => { out.push(`${t.topic}:`); arr(t.points).forEach((x) => out.push(`  - ${x}`)); });
     if (s.actions) s.actions.forEach((x) => out.push(`- ${x.task}${x.owner ? ` — ${x.owner}` : ''}${x.due ? ` — ${x.due}` : ''}`));
     out.push('');
@@ -100,6 +109,7 @@ export async function momDocxBlob(m, us = 'AIMCOS') {
       const g = s.grid.filter(([, l]) => l.length);
       children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [new TableRow({ children: g.map(([t, l]) => cell([p(t, { bold: true }), ...l.map(b)])) })] }), p(''));
     }
+    if (s.story) s.story.forEach((x) => children.push(new Paragraph({ children: [new TextRun({ text: phaseLabel(x) + ' — ', bold: true, color: '7C3AED', size: 22 }), new TextRun({ text: x.text, size: 22 })], spacing: { after: 100 } })));
     if (s.topics) s.topics.forEach((t) => { children.push(p(t.topic, { bold: true })); arr(t.points).forEach((x) => children.push(b(x))); });
     if (s.actions)
       children.push(
