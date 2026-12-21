@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { listen, speak, stopSpeaking, unlockAudio } from '@/lib/voice';
+import { isSpeaking, listen, speak, stopSpeaking, unlockAudio } from '@/lib/voice';
 import { detectLangFromText } from '@/lib/lang';
 
 /*
@@ -8,8 +8,10 @@ import { detectLangFromText } from '@/lib/lang';
   handler(userText | null, history, lang) -> Promise<{ reply, end? }>
   status: idle | listening | hearing | thinking | speaking | paused
   lang: language the person last spoke ('en' | 'hi' | 'gu')
+  bargeIn: the microphone stays open while the agent talks; when the person starts speaking
+  the agent stops at once and listens (true by default).
 */
-export function useVoiceLoop({ handler, silenceMs = 750, noSpeechMs = 10000, onError, onReply }) {
+export function useVoiceLoop({ handler, silenceMs = 550, noSpeechMs = 10000, onError, onReply, bargeIn = true }) {
   const [status, setStatus] = useState('idle');
   const [messages, setMessages] = useState([]);
   const [interim, setInterim] = useState('');
@@ -47,11 +49,23 @@ export function useVoiceLoop({ handler, silenceMs = 750, noSpeechMs = 10000, onE
 
   const listenNext = useCallback(async () => {
     if (!activeRef.current || busyRef.current) return;
-    setStatus('listening');
+    if (ctrlRef.current) return; // already listening (e.g. started while the agent was talking)
+    if (!isSpeaking()) setStatus('listening');
     setInterim('');
     const ctrl = listen({
       silenceMs,
       noSpeechMs,
+      bargeIn,
+      onBarge: () => {
+        stopSpeaking();
+        // mark the agent's last message as cut off
+        const m = msgsRef.current;
+        const i = m.length - 1;
+        if (i >= 0 && m[i].role === 'assistant') {
+          msgsRef.current = [...m.slice(0, i), { ...m[i], interrupted: true }];
+          setMessages(msgsRef.current);
+        }
+      },
       onState: (st) => {
         if (st === 'speech') {
           setStatus('hearing');
@@ -59,7 +73,7 @@ export function useVoiceLoop({ handler, silenceMs = 750, noSpeechMs = 10000, onE
         } else if (st === 'transcribing') {
           setStatus('thinking');
           setInterim('…');
-        } else if (st === 'listening') setStatus('listening');
+        } else if (st === 'listening' && !isSpeaking()) setStatus('listening');
       },
     });
     ctrlRef.current = ctrl;
@@ -91,7 +105,7 @@ export function useVoiceLoop({ handler, silenceMs = 750, noSpeechMs = 10000, onE
     langRef.current = res.lang || 'en';
     setLang(langRef.current);
     await processRef.current(res.text, langRef.current);
-  }, [silenceMs, noSpeechMs, finish]);
+  }, [silenceMs, noSpeechMs, bargeIn, finish]);
 
   const processUser = useCallback(
     async (text, l) => {
@@ -112,15 +126,21 @@ export function useVoiceLoop({ handler, silenceMs = 750, noSpeechMs = 10000, onE
       if (reply) push({ role: 'assistant', content: reply, meta: res?.meta });
       replyRef.current?.(res);
       const toSay = res?.speak ?? reply;
+      busyRef.current = false;
       if (toSay && !res?.silent) {
         setStatus('speaking');
-        try {
-          await speak(toSay);
-        } catch (e) {
-          errRef.current?.(e.message);
+        const sp = speak(toSay).catch((e) => errRef.current?.(e.message));
+        if (res?.end || !bargeIn || !activeRef.current) {
+          await sp;
+        } else {
+          // listen while talking so the person can interrupt
+          listenNext();
+          sp.then(() => {
+            if (ctrlRef.current && activeRef.current) setStatus((st) => (st === 'speaking' ? 'listening' : st));
+          });
+          return;
         }
       }
-      busyRef.current = false;
       if (res?.end) {
         finish();
         replyRef.current?.({ ...res, ended: true });
@@ -129,7 +149,7 @@ export function useVoiceLoop({ handler, silenceMs = 750, noSpeechMs = 10000, onE
       if (activeRef.current) listenNext();
       else setStatus('idle');
     },
-    [listenNext, finish]
+    [listenNext, finish, bargeIn]
   );
   processRef.current = processUser;
 

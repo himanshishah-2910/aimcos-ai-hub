@@ -36,7 +36,7 @@ export function Conversation({ messages, interim, agentName = 'Agent', youName =
   return (
     <div className={`convo ${className}`} ref={ref} style={style}>
       {messages.map((m, i) => (
-        <div key={i} className={`bubble ${m.role}`}>
+        <div key={i} className={`bubble ${m.role}${m.interrupted ? ' interrupted' : ''}`}>
           <div className="bubble-who">{m.role === 'user' ? youName : agentName}</div>
           {m.content}
         </div>
@@ -77,7 +77,7 @@ export function LangChip({ lang, dark = true }) {
   return (
     <span
       className="chip"
-      style={dark ? { background: 'rgba(255,255,255,.14)', color: '#fff', fontSize: '1rem', padding: '8px 14px' } : { fontSize: '1rem' }}
+      style={{ fontSize: '1rem', padding: dark ? '8px 14px' : undefined }}
       title="Language is detected automatically from your voice"
     >
       🌐 Auto language · {LANG_NAME[lang] || 'English'}

@@ -14,8 +14,14 @@ export const POST = api(async (req, ctx) => {
   if (text.length > 400000) text = text.slice(0, 400000);
   const us = s.company_name || 'AIMCOS';
   const system = `You write professional Minutes of Meeting (MoM) for ${us} from a meeting transcript.
-The transcript comes from one microphone: it has NO speaker names. Work out from the content who is the CLIENT / other party and who is "us" (${us}${s.sender_name ? `, e.g. ${s.sender_name}` : ''}). If unsure, say so rather than invent.
-Only use what is in the transcript and the context. Never invent numbers, prices, dates or promises. Keep it crisp and business-like.
+The transcript comes from one phone microphone and is cut into 30-second parts ([mm:ss] marks). Inside a part it may have labels like "Speaker 1:" / "Speaker 2:" — the numbering RESTARTS in every part, so "Speaker 1" in one part may be a different person in the next. Work out from what is said who is the CLIENT / other party and who is "us" (${us}${s.sender_name ? `, e.g. ${s.sender_name}` : ''}). If you cannot tell who said something, do not guess — put it under discussion instead of client/our points.
+ACCURACY RULES (very important):
+- Use ONLY what is actually said in the transcript and the given context. Never invent names, numbers, prices, dates, deadlines or promises.
+- Copy numbers, amounts, dates and names exactly as spoken.
+- If something is unclear or cut off in the recording, write "(not clear in the recording)" rather than guessing.
+- An action item needs a clear task that was actually agreed; owner/due only if said.
+- Recognition mistakes happen: fix an obviously mis-heard word only when the meaning is certain from context.
+Keep it crisp and business-like.
 Write everything in ${LANG_NAMES[lang] || 'English'}.
 Return JSON exactly like:
 {
@@ -46,6 +52,12 @@ Date: ${info.date || '-'}
 ${instructions ? `Extra instructions from the user (follow them): ${instructions}\n` : ''}
 Transcript ([mm:ss] = time into the meeting):
 ${text}`;
-  const mom = await chatJSON(s, system, user, { temperature: 0.3, max_tokens: 4000 });
+  let mom;
+  try {
+    mom = await chatJSON(s.mom_model ? { ...s, openai_model: s.mom_model } : s, system, user, { temperature: 0.2, max_tokens: 4000 });
+  } catch (e) {
+    if (!s.mom_model) throw e;
+    mom = await chatJSON(s, system, user, { temperature: 0.2, max_tokens: 4000 }); // chosen model not available: use the default
+  }
   return json({ mom, minutes: Math.round((segs.length * 30) / 60), generated_at: new Date().toISOString() });
 });

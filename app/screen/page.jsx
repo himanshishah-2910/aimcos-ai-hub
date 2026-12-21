@@ -75,7 +75,7 @@ function ScreenHelper() {
     return apiFetch('/api/screen/turn', { body: { messages: msgs, lang, image, sharing: !!streamRef.current } });
   }, []);
 
-  const v = useVoiceLoop({ handler, silenceMs: 800, noSpeechMs: 20000, onError: (m) => toast(m, 'error') });
+  const v = useVoiceLoop({ handler, silenceMs: 600, noSpeechMs: 20000, onError: (m) => toast(m, 'error') });
   const lastReply = [...v.messages].reverse().find((m) => m.role === 'assistant')?.content || '';
 
   const stopShare = useCallback(() => {

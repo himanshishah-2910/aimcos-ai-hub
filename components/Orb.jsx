@@ -3,12 +3,12 @@ import { useEffect, useRef } from 'react';
 import { getLevel } from '@/lib/voice';
 
 const PALETTE = {
-  idle: ['#8b5cf6', '#6366f1', '#ec4899'],
-  listening: ['#10b981', '#22d3ee', '#84cc16'],
-  hearing: ['#22c55e', '#06b6d4', '#facc15'],
-  thinking: ['#f59e0b', '#f97316', '#eab308'],
-  speaking: ['#06b6d4', '#8b5cf6', '#ec4899'],
-  paused: ['#94a3b8', '#64748b', '#a78bfa'],
+  idle: ['#1e3a8a', '#2563eb', '#60a5fa'],
+  listening: ['#16a34a', '#0d9488', '#22c55e'],
+  hearing: ['#15803d', '#0d9488', '#2563eb'],
+  thinking: ['#d97706', '#f59e0b', '#2563eb'],
+  speaking: ['#2563eb', '#1e3a8a', '#dc2626'],
+  paused: ['#94a3b8', '#64748b', '#cbd5e1'],
 };
 
 export default function Orb({ status = 'idle', size = 260, onClick }) {

@@ -1,6 +1,6 @@
 import { api, rpc, json, httpError } from '@/lib/server';
 import { checkId } from '@/lib/mom';
-import { transcribe, sttModel } from '@/lib/stt';
+import { sttModel, sttProvider, transcribe, transcribeEleven } from '@/lib/stt';
 
 export const maxDuration = 60;
 
@@ -21,14 +21,24 @@ export const POST = api(async (req, ctx) => {
     ]
       .filter(Boolean)
       .join('\n');
-    const model = sttModel(s);
-    try {
-      text = await transcribe(s, file, { model, prompt, filename: 'segment.webm' });
-    } catch (e) {
-      // only fall back when the chosen model is unavailable; keep the error visible otherwise
-      if (model === 'whisper-1' || ![400, 403, 404].includes(e.code)) throw e;
+    const viaEleven = () => transcribeEleven(s, file, { filename: 'segment.webm' });
+    const viaOpenAI = async () => {
+      const model = sttModel(s);
       try {
-        text = await transcribe(s, file, { model: 'whisper-1', prompt, filename: 'segment.webm' });
+        return await transcribe(s, file, { model, prompt, filename: 'segment.webm' });
+      } catch (e) {
+        if (model === 'whisper-1' || ![400, 403, 404].includes(e.code)) throw e;
+        return transcribe(s, file, { model: 'whisper-1', prompt, filename: 'segment.webm' });
+      }
+    };
+    const first = sttProvider(s) === 'eleven' ? viaEleven : viaOpenAI;
+    const second = first === viaEleven ? (s.openai_key ? viaOpenAI : null) : (s.eleven_key ? viaEleven : null);
+    try {
+      text = await first();
+    } catch (e) {
+      if (!second) throw e;
+      try {
+        text = await second();
       } catch {
         throw e;
       }

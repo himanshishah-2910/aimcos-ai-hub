@@ -11,6 +11,7 @@ export const POST = api(async (req, ctx) => {
     return json({ error: 'ElevenLabs API key missing or wrong — add it in Settings → Voice' }, 400);
   const form = await req.formData();
   const audio = form.get('audio');
+  const from = Math.max(0, parseFloat(form.get('from') || '0') || 0);
   if (!audio || typeof audio === 'string') return json({ error: 'No audio received' }, 400);
 
   const send = async (model) => {
@@ -29,6 +30,11 @@ export const POST = api(async (req, ctx) => {
   let { ok, d } = await send('scribe_v2');
   if (!ok && JSON.stringify(d).toLowerCase().includes('model')) ({ ok, d } = await send('scribe_v1'));
   if (!ok) return json({ error: 'Speech-to-text: ' + (d?.detail?.message || JSON.stringify(d).slice(0, 200)) }, 502);
-  const text = String(d.text || '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+  let raw = d.text || '';
+  // drop words spoken before the person started (the agent's own voice picked up by the mic)
+  if (from > 0.2 && Array.isArray(d.words) && d.words.length) {
+    raw = d.words.filter((w) => (w.start ?? 0) >= from).map((w) => w.text).join('');
+  }
+  const text = String(raw).replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
   return json({ text, lang: normalizeLang(d.language_code, text), raw_lang: d.language_code || '' });
 });

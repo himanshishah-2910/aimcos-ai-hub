@@ -59,7 +59,7 @@ function CallingAgent() {
   const msgsRef = useRef([]);
   const v = useVoiceLoop({
     handler,
-    silenceMs: 750,
+    silenceMs: 550,
     onError: (m) => toast(m, 'error'),
     onReply: (res) => {
       if (res?.ended) {

@@ -375,7 +375,7 @@ function NotebookPage() {
     <>
       <div className="nb-hero no-print">
         <div style={{ minWidth: 0 }}>
-          <Link href="/notebooks" style={{ color: 'rgba(255,255,255,.85)', fontWeight: 700 }}>← All notebooks</Link>
+          <Link href="/notebooks" style={{ color: 'var(--muted)', fontWeight: 700 }}>← All notebooks</Link>
           {editName ? (
             <input className="input" autoFocus defaultValue={name} onBlur={(e) => rename(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && rename(e.target.value)} style={{ fontSize: '1.8rem', fontWeight: 800, marginTop: 6 }} />
           ) : (

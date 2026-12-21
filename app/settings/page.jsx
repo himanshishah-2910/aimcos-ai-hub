@@ -150,7 +150,7 @@ function SettingsPage() {
             <div className="set-icon" style={{ background: 'linear-gradient(135deg,#10a37f,#0ea5e9)' }}>🧠</div>
             <div>
               <h2>AI Brain — OpenAI</h2>
-              <p>Used by all 4 systems. Required.</p>
+              <p>Used by every system. Required.</p>
             </div>
           </div>
           <ol className="steps">
@@ -172,13 +172,30 @@ function SettingsPage() {
             <TestBtn what="openai" />
           </div>
           <div className="field" style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
-            <label>🎙️ Meeting transcription model (AI Minutes of Meeting)</label>
+            <label>🎙️ Minutes of Meeting — who writes the transcript</label>
+            <select className="select" value={values.stt_provider || ''} onChange={(e) => set('stt_provider', e.target.value)}>
+              <option value="">Automatic (ElevenLabs Scribe if its key is saved, else OpenAI)</option>
+              <option value="eleven">ElevenLabs Scribe — recommended, separates speakers, good for Gujarati/Hindi</option>
+              <option value="openai">OpenAI transcription</option>
+            </select>
+            <span className="hint">If one service fails, the other is tried automatically. Minutes waiting on the phone upload by themselves once it works.</span>
+          </div>
+          <div className="field">
+            <label>OpenAI transcription model (only if OpenAI is used)</label>
             <select className="select" value={values.stt_model || 'gpt-4o-mini-transcribe'} onChange={(e) => set('stt_model', e.target.value)}>
-              <option value="gpt-4o-mini-transcribe">gpt-4o-mini-transcribe (recommended, ~₹15 per hour)</option>
+              <option value="gpt-4o-mini-transcribe">gpt-4o-mini-transcribe</option>
               <option value="gpt-4o-transcribe">gpt-4o-transcribe (more accurate, ~2× cost)</option>
               <option value="whisper-1">whisper-1 (older)</option>
             </select>
-            <span className="hint">If the test says the model is not enabled: platform.openai.com → Settings → Project → Limits → allow it. Until then, recorded minutes wait safely on the phone and upload by themselves once it works.</span>
+            <span className="hint">“Not enabled” error: platform.openai.com → Settings → Project → Limits → allow the model.</span>
+          </div>
+          <div className="field">
+            <label>Model that writes the MoM</label>
+            <select className="select" value={values.mom_model || ''} onChange={(e) => set('mom_model', e.target.value)}>
+              <option value="">Same as above (gpt-4o-mini, cheapest)</option>
+              <option value="gpt-4.1-mini">gpt-4.1-mini — more accurate MoM (recommended)</option>
+              <option value="gpt-4o">gpt-4o — most accurate, costlier</option>
+            </select>
           </div>
           <div className="row">
             <SaveBar />

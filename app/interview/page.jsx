@@ -201,7 +201,7 @@ function Interviewer() {
   const msgsRef = useRef([]);
   const v = useVoiceLoop({
     handler,
-    silenceMs: 1100,
+    silenceMs: 700,
     noSpeechMs: 15000,
     onError: (m) => toast(m, 'error'),
     onReply: (res) => {
@@ -345,7 +345,7 @@ function Interviewer() {
           <>
             <div className="stage big-stage">
               <div className="row" style={{ justifyContent: 'space-between', width: '100%' }}>
-                <span className="chip" style={{ background: 'rgba(255,255,255,.14)', color: '#fff', fontSize: '1rem' }}>
+                <span className="chip" style={{ fontSize: '1rem' }}>
                   🧑‍💼 {setup.role} · {setup.candidate || 'Candidate'}
                 </span>
                 <LangChip lang={v.lang} />

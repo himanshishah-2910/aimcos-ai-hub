@@ -1,165 +1,38 @@
 'use client';
 import Link from 'next/link';
-import Shell, { useHub } from '@/components/Shell';
+import Shell from '@/components/Shell';
 
+// Each system: soft background, border and a strong colour for the left edge
 const SYSTEMS = [
-  {
-    href: '/mail',
-    icon: '🎙️',
-    title: 'Talking Mail Agent',
-    desc: 'Talk to your Gmail. Read, summarise, write and send emails just by speaking.',
-    grad: 'linear-gradient(135deg,#2563eb 0%,#7c3aed 100%)',
-    tc: '#4f46e5',
-    needs: ['ai', 'gmail'],
-    tags: ['Voice', 'Gmail', 'EN · HI · GU'],
-  },
-  {
-    href: '/interview',
-    icon: '🧑‍💼',
-    title: 'AI Interviewer',
-    desc: 'Pick a role, auto-build a question bank and let AI take a live voice interview with a scored report.',
-    grad: 'linear-gradient(135deg,#db2777 0%,#f97316 100%)',
-    tc: '#e11d48',
-    needs: ['ai'],
-    tags: ['Voice', 'Question bank', 'Report'],
-  },
-  {
-    href: '/calling',
-    icon: '📞',
-    title: 'AI Calling Agent',
-    desc: 'Design a voice agent with a role, prompt and website knowledge, then run a live test call.',
-    grad: 'linear-gradient(135deg,#059669 0%,#06b6d4 100%)',
-    tc: '#0d9488',
-    needs: ['ai'],
-    tags: ['Like Retell / Vapi', 'Test call'],
-  },
-  {
-    href: '/social',
-    icon: '📣',
-    title: 'Auto Posting & Marketing',
-    desc: 'Upload one image, let AI write captions, and post to Instagram, LinkedIn and X at once via Buffer.',
-    grad: 'linear-gradient(135deg,#2563eb 0%,#db2777 100%)',
-    tc: '#7c3aed',
-    needs: ['ai', 'buffer'],
-    tags: ['Buffer', 'IG · LinkedIn · X', 'AI captions'],
-  },
-  {
-    href: '/notebooks',
-    icon: '🧠',
-    title: 'AI Notebooks',
-    desc: 'Upload Excel, PDF, Word or photos — chat with them, or turn them into dashboards, reports, mind maps and slides.',
-    grad: 'linear-gradient(135deg,#4f46e5 0%,#0ea5e9 100%)',
-    tc: '#4f46e5',
-    needs: ['ai'],
-    tags: ['Like NotebookLM', 'Dashboards', 'Mind map', 'PPT'],
-  },
-  {
-    href: '/mom',
-    icon: '🎙️',
-    title: 'AI Minutes of Meeting',
-    desc: 'Record a meeting on your phone — AI writes the MoM: summary, needs, concerns, who said what, action items. Mail it in one tap.',
-    grad: 'linear-gradient(135deg,#be123c 0%,#7c3aed 100%)',
-    tc: '#be123c',
-    needs: ['ai'],
-    tags: ['Record', 'MoM', 'Word · PDF · Mail'],
-  },
-  {
-    href: '/screen',
-    icon: '🖥️',
-    title: 'AI Screen Helper',
-    desc: 'Share your screen and talk — AI sees the problem and guides you step by step, in any app or tab.',
-    grad: 'linear-gradient(135deg,#0f172a 0%,#6366f1 100%)',
-    tc: '#4338ca',
-    needs: ['ai'],
-    tags: ['Screen share', 'Voice', 'Floating helper'],
-  },
-  {
-    href: '/events',
-    icon: '🎟️',
-    title: 'Event Management',
-    desc: 'Upload registrations, mark attendance at the door with one tap, and send thank-you and follow-up mails.',
-    grad: 'linear-gradient(135deg,#0d9488 0%,#7c3aed 100%)',
-    tc: '#0d9488',
-    needs: ['gmail'],
-    tags: ['Sheet upload', 'Attendance', 'Follow-ups'],
-  },
-  {
-    href: '/leads',
-    icon: '🎯',
-    title: 'AI Lead Scraper',
-    desc: 'Find companies from the internet with emails & phones, export to Excel and send mails in bulk.',
-    grad: 'linear-gradient(135deg,#ea580c 0%,#eab308 100%)',
-    tc: '#ea580c',
-    needs: ['search', 'gmail'],
-    tags: ['Search API', 'Excel', 'Bulk mail'],
-  },
+  { href: '/mail', icon: '✉️', title: 'Talking Mail Agent', desc: 'Read, write & send mail by voice', c: ['#eff6ff', '#bfdbfe', '#2563eb'] },
+  { href: '/interview', icon: '👤', title: 'AI Interviewer', desc: 'Voice interview + score report', c: ['#eef2ff', '#c7d2fe', '#4f46e5'] },
+  { href: '/calling', icon: '📞', title: 'AI Calling Agent', desc: 'Receptionist / sales test calls', c: ['#f0f9ff', '#bae6fd', '#0284c7'] },
+  { href: '/mom', icon: '📝', title: 'Minutes of Meeting', desc: 'Record → MoM → mail', c: ['#fff1f2', '#fecdd3', '#e11d48'] },
+  { href: '/screen', icon: '🖥️', title: 'Screen Helper', desc: 'Share screen, AI guides you', c: ['#f0fdfa', '#99f6e4', '#0d9488'] },
+  { href: '/notebooks', icon: '📚', title: 'AI Notebooks', desc: 'Chat, dashboard, PPT from files', c: ['#f5f3ff', '#ddd6fe', '#7c3aed'] },
+  { href: '/events', icon: '🎟️', title: 'Event Management', desc: 'Registrations, attendance, mails', c: ['#fffbeb', '#fde68a', '#d97706'] },
+  { href: '/social', icon: '📣', title: 'Auto Posting', desc: 'Post to Instagram, LinkedIn, X', c: ['#f0fdf4', '#bbf7d0', '#16a34a'] },
+  { href: '/leads', icon: '🎯', title: 'Lead Scraper', desc: 'Find leads, send mails', c: ['#fef2f2', '#fecaca', '#dc2626'] },
 ];
-
-const SOON = [
-  { icon: '💬', title: 'WhatsApp AI Agent', desc: 'Coming soon' },
-];
-
-function Readiness({ needs }) {
-  const { ready } = useHub();
-  const missing = needs.filter((n) => !ready[n]);
-  if (!missing.length) return <span className="tile-go-chip">● Ready</span>;
-  const names = { ai: 'OpenAI', gmail: 'Gmail', search: 'Search', buffer: 'Buffer' };
-  return <span className="tile-go-chip warn">⚠ Add {missing.map((m) => names[m]).join(' + ')} in Settings</span>;
-}
 
 function Dashboard() {
-  const { user, ready } = useHub();
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   return (
-    <>
-      <section className="hero">
-        <div className="hero-orbs" />
-        <h1>
-          {greet}, {user === 'admin' ? 'AIMCOS Team' : user} 👋
-        </h1>
-        <p>Choose an AI system below — each one runs live, right here.</p>
-        <div className="hero-stats">
-          <span>{ready.ai ? '🟢' : '🟠'} AI Brain</span>
-          <span>{ready.voice ? '🟢' : '🟠'} Voice</span>
-          <span>{ready.gmail ? '🟢' : '🟠'} Gmail</span>
-          <span>{ready.searchKey ? '🟢' : '🟡'} Lead Search {ready.searchKey ? '' : '(free mode)'}</span>
-        </div>
-      </section>
-      <div className="tiles">
-        {SYSTEMS.map((s, i) => (
-          <Link key={s.href} href={s.href} className="tile" style={{ background: s.grad, '--tc': s.tc, animationDelay: `${i * 70}ms` }}>
-            <div style={{ position: 'relative', zIndex: 1 }}>
-              <div className="tile-icon">{s.icon}</div>
-              <h2 style={{ marginTop: 20 }}>{s.title}</h2>
-              <p>{s.desc}</p>
-            </div>
-            <div className="tile-foot">
-              <div className="tile-badges">
-                <Readiness needs={s.needs} />
-                {s.tags.map((t) => (
-                  <span key={t}>{t}</span>
-                ))}
-              </div>
-              <span className="tile-go">Open →</span>
-            </div>
+    <div className="dash">
+      <h1 className="dash-h">AI Systems</h1>
+      <p className="dash-sub">Choose a system to open it.</p>
+      <div className="dash-grid">
+        {SYSTEMS.map((s) => (
+          <Link key={s.href} href={s.href} className="dash-tab" style={{ '--tb': s.c[0], '--tl': s.c[1], '--ta': s.c[2] }}>
+            <span className="dash-ic">{s.icon}</span>
+            <span className="dash-tx">
+              <b>{s.title}</b>
+              <small>{s.desc}</small>
+            </span>
+            <span className="dash-go">›</span>
           </Link>
         ))}
-        {SOON.map((s) => (
-          <div key={s.title} className="tile soon">
-            <div>
-              <div className="tile-icon">{s.icon}</div>
-              <h2 style={{ marginTop: 20 }}>{s.title}</h2>
-              <p style={{ color: 'var(--muted)' }}>{s.desc}</p>
-            </div>
-          </div>
-        ))}
       </div>
-      <style>{`
-        .tile-go-chip{background:#fff !important;color:#047857;padding:6px 12px;border-radius:999px;font-size:.85rem;font-weight:800}
-        .tile-go-chip.warn{color:#b45309}
-      `}</style>
-    </>
+    </div>
   );
 }
 

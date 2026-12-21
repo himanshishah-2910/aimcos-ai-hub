@@ -3,7 +3,7 @@ import { chat } from '@/lib/ai';
 import { testGmail } from '@/lib/mail';
 import { elevenSpeak } from '@/lib/eleven';
 import { bufferOverview } from '@/lib/buffer';
-import { transcribe, testClip, sttModel } from '@/lib/stt';
+import { transcribe, testClip, sttModel, sttProvider, transcribeEleven } from '@/lib/stt';
 
 export const maxDuration = 60;
 
@@ -14,6 +14,11 @@ export const POST = api(async (req, ctx) => {
     if (what === 'openai') {
       const m = await chat(s, [{ role: 'user', content: 'Reply with exactly: AIMCOS AI is online' }], { max_tokens: 20 });
       return json({ ok: true, message: `Connected ✓ (${s.openai_model || 'gpt-4o-mini'}): ${m.content}` });
+    }
+    if (what === 'stt' && sttProvider(s) === 'eleven') {
+      const audio = await elevenSpeak(s, 'Hello, this is a test of the meeting recorder.', 'en');
+      const text = await transcribeEleven(s, new Blob([audio], { type: 'audio/mpeg' }), { filename: 'test.mp3', diarize: false });
+      return json({ ok: true, message: `Transcription works ✓ — ElevenLabs Scribe heard: “${text || '(nothing)'}”` });
     }
     if (what === 'stt') {
       if (!s.openai_key) return json({ ok: false, message: 'Save your OpenAI API key first' });

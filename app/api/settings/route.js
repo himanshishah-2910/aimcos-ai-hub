@@ -5,6 +5,8 @@ export const dynamic = 'force-dynamic';
 const SECRET_KEYS = ['openai_key', 'eleven_key', 'gmail_pass', 'serper_key', 'brave_key', 'buffer_key'];
 const PLAIN_KEYS = [
   'stt_model',
+  'stt_provider',
+  'mom_model',
   'openai_model',
   'eleven_voice_id',
   'eleven_voice_id_gu',

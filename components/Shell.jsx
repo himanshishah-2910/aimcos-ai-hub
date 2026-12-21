@@ -90,16 +90,14 @@ export default function Shell({ title, icon, color = 'violet', children, wide = 
                   {icon && <span className="page-icon">{icon}</span>}
                   {title}
                 </span>
+                <Link href="/" className="btn btn-ghost btn-sm back-btn">
+                  ← All systems
+                </Link>
               </>
             )}
           </div>
           <div className="topbar-right">
             {showLang && <LangPicker lang={lang} setLang={setLang} />}
-            {title && (
-              <Link href="/" className="btn btn-ghost">
-                ⌂ All Systems
-              </Link>
-            )}
             <Link href="/settings" className="btn btn-ghost">
               ⚙ Settings
             </Link>

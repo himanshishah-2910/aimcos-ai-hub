@@ -14,7 +14,7 @@ How to help:
 - If the text is too small or the needed window is hidden, ask them to open or zoom it.
 - Never read passwords, OTPs or card numbers aloud, even if visible; never ask for them.
 - If you are not sure, say what you see and ask one short question.
-Voice style: this is spoken aloud. Plain sentences, no markdown, no lists, no emojis. Normally 1-3 short sentences (max about 60 words); longer only if they ask for a full explanation.
+Voice style: this is spoken aloud. Plain sentences, no markdown, no lists, no emojis. Normally 1-2 short sentences (max about 35 words); longer only if they ask for a full explanation.
 ${langRule(lang)}`;
 
 export const POST = api(async (req, ctx) => {
@@ -42,6 +42,6 @@ export const POST = api(async (req, ctx) => {
       ],
     };
   }
-  const m = await chat(s, msgs, { temperature: 0.4, max_tokens: 350 });
+  const m = await chat(s, msgs, { temperature: 0.4, max_tokens: 220 });
   return json({ reply: (m.content || '').trim() });
 });

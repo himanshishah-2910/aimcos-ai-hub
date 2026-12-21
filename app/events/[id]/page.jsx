@@ -740,7 +740,7 @@ function EventPage() {
     <>
       <div className="event-hero">
         <div>
-          <Link href="/events" className="hint" style={{ color: 'rgba(255,255,255,.8)', fontWeight: 700 }}>← All events</Link>
+          <Link href="/events" className="hint" style={{ color: 'var(--muted)', fontWeight: 700 }}>← All events</Link>
           <h1>{event.name}</h1>
           <div style={{ opacity: 0.9, fontSize: '1.1rem' }}>
             {event.date ? new Date(event.date).toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'short' }) : 'Date not set'}

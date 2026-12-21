@@ -28,7 +28,7 @@ ${langRule(lang)}`;
       content: `(Call connected. Open the call with your greeting${agent.greeting ? ` — based on: "${agent.greeting}"` : ''}.)`,
     });
   }
-  const m = await chat(s, msgs, { temperature: 0.7, max_tokens: 200 });
+  const m = await chat(s, msgs, { temperature: 0.7, max_tokens: 140 });
   let reply = m.content || '';
   const end = /\[END\]/i.test(reply);
   reply = reply.replace(/\[END\]/gi, '').trim();
