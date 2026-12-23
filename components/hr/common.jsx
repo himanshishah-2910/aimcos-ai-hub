@@ -122,10 +122,10 @@ export function Stat({ icon, label, value, sub, color = '#2563eb' }) {
   );
 }
 
-export function Modal({ title, onClose, children, wide, footer }) {
+export function Modal({ title, onClose, children, wide, footer, width }) {
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div className="modal hr-modal" style={{ maxWidth: wide ? 1100 : 760 }}>
+      <div className="modal hr-modal" style={{ maxWidth: width || (wide ? 1100 : 760) }}>
         <div className="hr-modal-head">
           <h2>{title}</h2>
           <button className="btn btn-ghost btn-sm" onClick={onClose}>✕</button>

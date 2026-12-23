@@ -1044,3 +1044,36 @@ div.hr-mod { cursor: default; }
 .hr-dept-top { gap: 6px; align-items: flex-start; }
 .hr-dept-top .row { flex-wrap: nowrap; flex-shrink: 0; }
 .hr-dept-top .btn-sm { padding: 4px 7px; min-height: 0; font-size: .8rem; }
+
+/* ===================== FINANCE MODULE ===================== */
+.chip.fin-ok { background: #dcfce7; color: #15803d; }
+.chip.fin-pend, .chip.fin-blue { background: #dbeafe; color: #1d4ed8; }
+.chip.fin-warn { background: #fef3c7; color: #b45309; }
+.chip.fin-bad { background: #fee2e2; color: #b91c1c; }
+.chip.fin-violet { background: #ede9fe; color: #6d28d9; }
+.chip.fin-grey { background: #f1f5f9; color: #475569; }
+.chip .chip-x { background: none; margin-left: 4px; color: inherit; font-size: .75rem; }
+.fin-status { border: 0; border-radius: 99px; padding: 4px 10px; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; background: #f1f5f9; color: #475569; }
+.fin-status.fin-ok { background: #dcfce7; color: #15803d; } .fin-status.fin-warn { background: #fef3c7; color: #b45309; }
+.fin-status.fin-blue { background: #dbeafe; color: #1d4ed8; } .fin-status.fin-bad { background: #fee2e2; color: #b91c1c; }
+.fin-status.fin-violet { background: #ede9fe; color: #6d28d9; } .fin-status.fin-grey { background: #f1f5f9; color: #475569; }
+.fin-doc-grid { display: grid; grid-template-columns: 1fr 300px; gap: 18px; align-items: start; }
+@media (max-width: 1000px) { .fin-doc-grid { grid-template-columns: 1fr; } }
+.fin-plan { background: #f8fafc; border: 1px solid var(--line); border-radius: 14px; padding: 14px; position: sticky; top: 70px; }
+.fin-plan h3 { margin: 0 0 10px; font-size: 1rem; }
+.fin-step { display: flex; gap: 10px; align-items: flex-start; padding: 10px; background: #fff; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; line-height: 1.45; }
+.fin-n { width: 26px; height: 26px; border-radius: 50%; background: #1e3a8a; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: .85rem; flex-shrink: 0; }
+.fin-items td { vertical-align: top; }
+.fin-items .input, .fin-items .select, .fin-items .textarea { padding: 6px 8px; font-size: .9rem; }
+.fin-items .input.r { text-align: right; }
+.fin-newhead { display: grid; grid-template-columns: 2fr 1fr auto; gap: 8px; background: #eff6ff; border: 1px dashed #93c5fd; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+.fin-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fin-newl { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.fin-newl b { display: block; margin-bottom: 6px; }
+.fin-heads { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 8px; }
+.fin-head { display: grid; grid-template-columns: 1fr 190px auto; gap: 6px; align-items: center; }
+.fin-big { font-size: 2.2rem; font-weight: 900; color: #1e3a8a; line-height: 1.1; }
+.fin-line { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid #f1f5f9; font-size: .92rem; }
+.hr-table tfoot td { font-weight: 800; background: #f1f5fb; }
+.fin-lines { margin-top: 6px; }
+.fin-plan { position: static; }

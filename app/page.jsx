@@ -4,6 +4,7 @@ import Shell from '@/components/Shell';
 
 // Each system: soft background, border and a strong colour for the left edge
 const SYSTEMS = [
+  { href: '/finance', icon: '💼', title: 'Finance Module', desc: 'Sales, purchase, expense, quotations → Tally XML', c: ['#f0fdf4', '#bbf7d0', '#15803d'] },
   { href: '/hr', icon: '🧑‍💼', title: 'HR Management System', desc: 'Employees, attendance, salary, KRA, training, grievances, SOPs', c: ['#ecfeff', '#a5f3fc', '#0e7490'] },
   { href: '/mail', icon: '✉️', title: 'Talking Mail Agent', desc: 'Read, write & send mail by voice', c: ['#eff6ff', '#bfdbfe', '#2563eb'] },
   { href: '/interview', icon: '👤', title: 'AI Interviewer', desc: 'Voice interview + score report', c: ['#eef2ff', '#c7d2fe', '#4f46e5'] },
